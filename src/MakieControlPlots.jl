@@ -295,7 +295,8 @@ function Base.display(p::PlotX; new_screen=true)
               xsize=p.xsize, legend_position=p.legend_position,
               yzoom=p.yzoom, legendsize=p.legendsize, disp=true, new_screen,
               titlesize=p.titlesize, xscale=p.xscale, grid=p.grid,
-              xticks=p.xticks, rowgap=p.rowgap, yerr=p.yerr)
+              xticks=p.xticks, rowgap=p.rowgap, yerr=p.yerr,
+              linestyle=p.linestyle)
     elseif p.type == 3
         if p.X isa AbstractVector{<:AbstractVector}
             plotxy(p.X, p.Y; xlabel=p.xlabel, ylabel=p.ylabels, title=p.title,

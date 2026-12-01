@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v0.1.24 01-12-2026
+
+### Fixed
+- `display` of a `PlotX` returned by `plotx` now keeps the `linestyle`; dashed lines
+  no longer turn solid when the struct is displayed.
+
 ## v0.1.23 13-11-2026
 
 ### Added

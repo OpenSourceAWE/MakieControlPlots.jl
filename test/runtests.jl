@@ -254,6 +254,10 @@ Y = X .^ 2
         @test bp.phase_offset == 0.0 && !bp.ref_lines
         bp2 = MakieControlPlots.bode_plot(sys; phase_offset=-360, ref_lines=true)
         @test bp2.phase_offset == -360.0 && bp2.ref_lines
+        # a LaTeX title keeps its type (it is not converted to a plain String)
+        tex = MakieControlPlots.LaTeXString("\$f_c = 1\\,\\mathrm{Hz}\$")
+        bp3 = MakieControlPlots.bode_plot(sys; title=tex)
+        @test bp3.title isa MakieControlPlots.LaTeXString
         ext = Base.get_extension(MakieControlPlots, :MakieControlPlotsControlSystemsBaseExt)
         w = exp10.(range(-2, 2; length=401))
         wc = ext._gain_crossovers(w, 1 ./ w)   # |1/(jω)| = 1 at ω = 1

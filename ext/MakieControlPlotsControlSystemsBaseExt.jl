@@ -8,7 +8,7 @@ import MakieControlPlots: bode_plot, _show_interactive
 
 struct BodePlot
     sys
-    title::String
+    title   # a String, a LaTeXString or a Makie rich text
     from
     to
     db::Bool

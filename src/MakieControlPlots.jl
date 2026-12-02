@@ -39,6 +39,56 @@ function _legend_style(legendsize)
               patchlabelgap = 5 * s)
 end
 
+"""
+    bode_plot(sys::Union{StateSpace, TransferFunction}; title="", from=-1, to=1,
+              fig="", db=true, hz=true, bw=false, linestyle=:solid, show_title=true,
+              fontsize=18, output_folder="output", disp=false, new_screen=true,
+              phase_offset=0.0, ref_lines=false, xticks=nothing) -> BodePlot
+
+Bode plot of the system `sys` of ControlSystemsBase: the magnitude above and the phase
+below, on a common logarithmic frequency axis. This is a package extension: it needs
+`using ControlSystemsBase` first.
+
+The frequency response is computed at 1000 logarithmically spaced points. With
+`disp=false` (the default) the plot is only returned as a `BodePlot`; it is shown by
+`display(bp)` or, with `disp=true`, at once.
+
+# Keywords
+- `title`: the title above the magnitude plot, a `String`, a `LaTeXString` (e.g.
+  `L"f_c = 0.5\,\mathrm{Hz}"`) or a Makie `rich` text; `show_title=false` hides it.
+- `from`, `to`: the frequency range as the exponents of 10 of the frequency in
+  **rad/s**, whatever `hz` is: `from=-2, to=2` is 0.01 to 100 rad/s. With `hz=true`
+  the axis is labelled in Hz, so for the range `f1` to `f2` Hz use
+  `from=log10(2π * f1), to=log10(2π * f2)`.
+- `db`: the magnitude in dB (default) or as a plain number on a logarithmic axis.
+- `hz`: the frequency axis in Hz (default) or in rad/s.
+- `bw`: black line instead of the first colour of the default colour cycle.
+- `linestyle`: the line style of both curves, e.g. `:dash`.
+- `fontsize`: the size of the labels, the title and the text of the margins.
+- `phase_offset`: an offset [deg] added to the phase. The phase is unwrapped from the
+  lowest frequency, so with integrators or unstable poles it can end up a multiple of
+  360° away from the usual range; `phase_offset=-360` moves it back.
+- `ref_lines`: draw dotted lines at 0 dB and -180°, a dashed vertical line at each
+  gain crossover (the magnitude drops below 0 dB), the phase margin P_m as a black
+  line from -180° to the phase there, and the gain margin G_m as a black line from
+  0 dB to the magnitude at each -180° crossing of the phase, both with their values
+  (G_m is negative for a lower gain margin).
+- `xticks`: the frequency ticks of both axes in Makie's format, e.g.
+  `xticks=([0.01, 0.1, 1], ["0.01", "0.1", "1"])`; `nothing` for the automatic ticks.
+- `fig`: the name of the figure, used for the window and for saving (default
+  `"bode"`).
+- `disp`: show the plot immediately.
+- `output_folder`, `new_screen`: the folder for saving and whether the plot opens in a
+  new window, as for the other plot functions.
+
+# Example
+```julia
+using ControlSystemsBase, MakieControlPlots
+
+P = tf([1.0], [1.0, 1.0])
+bode_plot(P; from=-2, to=2, title="Low pass filter", disp=true)
+```
+"""
 function bode_plot end
 
 function _xscale_func(xscale::Symbol)

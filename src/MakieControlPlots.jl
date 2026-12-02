@@ -55,7 +55,7 @@ The frequency response is computed at 1000 logarithmically spaced points. With
 
 # Keywords
 - `title`: the title above the magnitude plot, a `String`, a `LaTeXString` (e.g.
-  `L"f_c = 0.5\,\mathrm{Hz}"`) or a Makie `rich` text; `show_title=false` hides it.
+  `L"f_{c} = 0.5"`) or a Makie `rich` text; `show_title=false` hides it.
 - `from`, `to`: the frequency range as the exponents of 10 of the frequency in
   **rad/s**, whatever `hz` is: `from=-2, to=2` is 0.01 to 100 rad/s. With `hz=true`
   the axis is labelled in Hz, so for the range `f1` to `f2` Hz use

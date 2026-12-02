@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v0.1.25 02-12-2026
+
+### Added
+- Docstring of `bode_plot` with all keywords, e.g. that `from` and `to` are the
+  exponents of the frequency in rad/s, also with `hz=true`.
+
+### Changed
+- The `title` of `bode_plot` may be a `LaTeXString` or a Makie `rich` text; it was
+  converted to a plain `String` before.
+
 ## v0.1.24 01-12-2026
 
 ### Fixed

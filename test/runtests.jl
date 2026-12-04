@@ -168,6 +168,12 @@ Y = X .^ 2
         m.selection[] = 2
         sleep(0.5)
         @test first.(menu().options[]) == ["[ ] panel 1", "[x] panel 2"]
+        # A toggle keeps the size the user resized the window to.
+        plotx(X, Y, 2 .* Y, 3 .* Y; disp=true, fig="panels")
+        resize!(_LAST_FIG[], 1000, 900)
+        menu().selection[] = 2
+        sleep(0.5)
+        @test Tuple(Makie.widths(_LAST_FIG[].scene.viewport[])) == (1000, 900)
         # A single panel has nothing to toggle.
         plotx(X, Y; disp=true, fig="panels")
         @test isempty(filter(b -> b isa Makie.Menu, _LAST_FIG[].content))

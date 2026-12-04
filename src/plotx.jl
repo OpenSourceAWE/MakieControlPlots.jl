@@ -447,8 +447,17 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
         end
         panels = (; names=[_panel_name(ylabels, labels, i) for i in 1:n],
                   visible, pending=Ref(false), toggle! = nothing)
-        show_plot! = function()
-            if any(>(0), needed_hs[visible])
+        # `window` is the size of the window being redrawn, or `nothing` for
+        # the first display. Redisplaying into an existing window resizes it
+        # to the new figure, so a redraw takes the window's current size
+        # rather than reapplying the initial one -- that would undo any
+        # resizing the user did. Exports then match what is shown.
+        show_plot! = function(window=nothing)
+            if !isnothing(window)
+                res = _show_interactive(builder;
+                                        figsize=(window[1], window[2] - _CONTROLS_HEIGHT),
+                                        fig_name=fig, output_folder, new_screen, panels)
+            elseif any(>(0), needed_hs[visible])
                 deficit = _predict_row1_deficit(builder, size_px[2], size_px[1],
                                                 count(visible))
                 display_px = (size_px[1], size_px[2] + deficit)
@@ -465,10 +474,10 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
             return res
         end
         # Flip panel `i` and redraw the figure in the same window, keeping the
-        # x range the user had zoomed to.
-        toggle! = function(i, xr)
+        # x range the user had zoomed to and the window's current size.
+        toggle! = function(i, xr, window)
             visible[i] = !visible[i]
-            show_plot!()
+            show_plot!(window)
             isnothing(xr) && return nothing
             for ax in _LAST_AXES[]
                 tl = ax.targetlimits[]

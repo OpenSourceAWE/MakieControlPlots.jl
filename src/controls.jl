@@ -495,11 +495,14 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
             lims = isempty(axes_list) ? nothing : axes_list[1].finallimits[]
             xr = isnothing(lims) ? nothing :
                  (lims.origin[1], lims.origin[1] + lims.widths[1])
+            # So does the window size, which may differ from the initial one
+            # if the user resized the window.
+            window = Tuple(round.(Int, Makie.widths(fig.scene.viewport[])))
             # Rebuilding replaces this very figure, so it must not run inside
             # one of its own event callbacks.
             panels.pending[] = true
             @async try
-                panels.toggle!(i, xr)
+                panels.toggle!(i, xr, window)
             catch err
                 @error "could not show/hide panel" exception=(err, catch_backtrace())
             finally
@@ -545,7 +548,8 @@ _panel_menu_width(panels) =
 # `_add_controls!`). `panels` is `nothing` for figures without panels to
 # toggle, or a NamedTuple with `names`, `visible` (one `Bool` per panel),
 # `pending` (a `Ref{Bool}`, true while a toggle is being drawn) and
-# `toggle!(i, xrange)`, which flips panel `i` and redisplays the figure.
+# `toggle!(i, xrange, window)`, which flips panel `i` and redisplays the
+# figure at the window size `window`.
 function _add_panel_menu!(btns, panels, fontsize)
     (isnothing(panels) || length(panels.names) < 2) && return nothing
     options = [((v ? "[x] " : "[ ] ") * nm, i)

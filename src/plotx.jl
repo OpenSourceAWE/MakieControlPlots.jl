@@ -213,6 +213,21 @@ _channel_curves(y) = y isa AbstractVector{<:Number} ? Any[y] : collect(y)
 # gets automatically.
 _cycle_color(j::Int) = Makie.wong_colors()[mod1(j, length(Makie.wong_colors()))]
 
+# Name of panel `i` in the "Panels" menu: its y label (both of a twin panel),
+# else its legend label, else its number. The menu draws plain text, so the
+# `$`, `\`, `{` and `}` of a LaTeX string are dropped (`L"\alpha"` -> `alpha`).
+function _panel_name(ylabels, labels, i)
+    l = (!isnothing(ylabels) && i <= length(ylabels)) ? ylabels[i] : nothing
+    if isnothing(l) && !isnothing(labels) && i <= length(labels)
+        l = labels[i]
+        l isa AbstractVector && (l = isempty(l) ? nothing : join(string.(l), ", "))
+    end
+    isnothing(l) && return "panel $i"
+    nm = _is_twin_ylabel(l) ? string(l[1]) * " / " * string(l[2]) : string(l)
+    nm = strip(replace(nm, r"[$\\{}]" => ""))
+    return isempty(nm) ? "panel $i" : String(nm)
+end
+
 function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
                xlims=nothing, ylims=nothing, ann=nothing, scatter=false,
                fig="", title="", ysize=nothing, xsize=nothing, labelsize=16,
@@ -244,11 +259,16 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
         end
         size_px = (round(Int, 8 * 96), max(240, n * per_row_h))
         xscale_sym = xscale::Symbol
+        # Which panels are shown; the "Panels" menu of the control row flips
+        # these and redisplays. The builder draws only the shown ones, so an
+        # export always matches the window.
+        visible = fill(true, n)
         builder = function(layout)
             axes_arr = Axis[]
             twins_arr = Axis[]
             legends_arr = Union{Legend,Nothing}[]
-            for (i, y) in pairs(Y)
+            for (row, i) in enumerate(findall(visible))
+                y = Y[i]
                 ylbl = (!isnothing(ylabels) && i <= length(ylabels)) ?
                        ylabels[i] : nothing
                 curves = _channel_curves(y)
@@ -256,8 +276,8 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
                 # only one, the request is silently the ordinary single-axis
                 # channel it has to be, labeled by the left-hand entry.
                 twin = _is_twin_ylabel(ylbl) && length(curves) > 1
-                ax = Axis(layout[i, 1]; ylabelsize=ylsize,
-                          title=(i == 1) ? title : "",
+                ax = Axis(layout[row, 1]; ylabelsize=ylsize,
+                          title=(row == 1) ? title : "",
                           titlesize=titlesize,
                           titlefont=TITLE_FONT,
                           xscale=_xscale_func(xscale))
@@ -285,7 +305,7 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
                 cc = _channel_color(color, i)
                 ye = _channel_yerr(yerr, i)
                 if twin
-                    ax2 = Axis(layout[i, 1]; ylabel=_axis_label(ylbl[2]),
+                    ax2 = Axis(layout[row, 1]; ylabel=_axis_label(ylbl[2]),
                                ylabelsize=ylsize, yaxisposition=:right,
                                backgroundcolor=RGBAf(0, 0, 0, 0),
                                xscale=_xscale_func(xscale))
@@ -351,7 +371,7 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
                         # `axislegend` only sees the plots of the axis it is
                         # attached to, and these curves live on two.
                         push!(legends_arr,
-                              Legend(layout[i, 1], lns, leg_labels;
+                              Legend(layout[row, 1], lns, leg_labels;
                                      tellwidth=false, tellheight=false,
                                      halign=leg_ha, valign=leg_va,
                                      margin=(10, 10, 10, 10),
@@ -425,19 +445,40 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
             # first `length(legends_arr)` of them with the per-channel legends.
             return (; axes=all_axes, legends=legends_arr)
         end
-        if any(>(0), needed_hs)
-            deficit = _predict_row1_deficit(builder, size_px[2], size_px[1], n)
-            display_px = (size_px[1], size_px[2] + deficit)
-            _show_interactive(builder; figsize=display_px, fig_name=fig,
-                              output_folder, new_screen)
-            # Exports have no competing controls row (see _export_figure), so
-            # they never suffer this squeeze — keep them at the precise
-            # content size rather than inheriting the padded window size.
-            _LAST_FIGSIZE[] = size_px
-        else
-            _show_interactive(builder; figsize=size_px, fig_name=fig,
-                              output_folder, new_screen)
+        panels = (; names=[_panel_name(ylabels, labels, i) for i in 1:n],
+                  visible, toggle! = nothing)
+        show_plot! = function()
+            if any(>(0), needed_hs[visible])
+                deficit = _predict_row1_deficit(builder, size_px[2], size_px[1],
+                                                count(visible))
+                display_px = (size_px[1], size_px[2] + deficit)
+                res = _show_interactive(builder; figsize=display_px, fig_name=fig,
+                                        output_folder, new_screen, panels)
+                # Exports have no competing controls row (see _export_figure), so
+                # they never suffer this squeeze — keep them at the precise
+                # content size rather than inheriting the padded window size.
+                _LAST_FIGSIZE[] = size_px
+            else
+                res = _show_interactive(builder; figsize=size_px, fig_name=fig,
+                                        output_folder, new_screen, panels)
+            end
+            return res
         end
+        # Flip panel `i` and redraw the figure in the same window, keeping the
+        # x range the user had zoomed to.
+        toggle! = function(i, xr)
+            visible[i] = !visible[i]
+            show_plot!()
+            isnothing(xr) && return nothing
+            for ax in _LAST_AXES[]
+                tl = ax.targetlimits[]
+                ax.targetlimits[] = Makie.BBox(xr[1], xr[2], tl.origin[2],
+                                               tl.origin[2] + tl.widths[2])
+            end
+            return nothing
+        end
+        panels = merge(panels, (; toggle!))
+        show_plot!()
     end
     return plotx_struct
 end

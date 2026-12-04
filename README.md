@@ -23,7 +23,8 @@ This package provides the following features:
 - the plots are interactive: buttons for pan and zoom, home and save are provided
 - plots can be saved in PNG or PDF format from the GUI
 - an oscilloscope-like plot with multiple channels can be created
-  with the `plotx()` function
+  with the `plotx()` function; its "Panels" drop-down menu shows or
+  hides any of the channels
 - `plot()` and `plotx()` accept `DateTime` values for the x axis and `nothing`
   values (shown as gaps) in the data
 - an XY plot can be created with the `plotxy()` function

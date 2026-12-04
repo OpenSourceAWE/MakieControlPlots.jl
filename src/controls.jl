@@ -228,7 +228,8 @@ end
 
 function _add_controls!(fig::Figure, axes_list::AbstractVector,
                         builder, fig_name::String; output_folder="output",
-                        fig_width=640, figsize=_DEFAULT_PLOTSIZE)
+                        fig_width=640, figsize=_DEFAULT_PLOTSIZE,
+                        panels=nothing)
     inactive_color = RGBAf(0.88, 0.88, 0.88, 1.0)
     active_color   = RGBAf(0.55, 0.78, 1.0, 1.0)
     btn_fontsize = 12
@@ -237,7 +238,7 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
     grid = GridLayout(fig[2, 1]; tellwidth=false, tellheight=true)
     btns = GridLayout(grid[1, 1]; tellwidth=true)
     sum_len = sum(length, btn_labels)
-    btn_overhead = 6 * 12 + 5 * 4 + 16
+    btn_overhead = 6 * 12 + 5 * 4 + 16 + _panel_menu_width(panels)
     fit_btn_fs = function(w)
         avail = (w <= 1 ? fig_width : w) - 8
         raw = (avail - btn_overhead) / (sum_len * 0.6)
@@ -256,6 +257,7 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
     png_btn   = mkbtn(4, btn_labels[4], false)
     pdf_btn   = mkbtn(5, btn_labels[5], false)
     value_btn = mkbtn(6, btn_labels[6], false)
+    panel_menu = _add_panel_menu!(btns, panels, btn_fs)
     colgap!(btns, 4)
 
     base = isempty(fig_name) ? "plot" : fig_name
@@ -266,7 +268,7 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
     end
     text_px(str, sz) = length(str) * 0.6 * sz
     btns_px = sum(text_px(l, btn_fontsize) + 12 for l in btn_labels) +
-              5 * 4 + 16
+              5 * 4 + 16 + _panel_menu_width(panels)
     cursor_sample = "x=-1.2346e+05  y=-1.2346e+05"
     need_px = btns_px + 8 + text_px(cursor_sample, info_fontsize) + 12
     fits_right = lift(events(fig).window_area) do area
@@ -471,6 +473,29 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
         flash_status!("copied $coords")
     end
 
+    if !isnothing(panel_menu)
+        on(panel_menu.selection) do i
+            isnothing(i) && return
+            if panels.visible[i] && count(panels.visible) == 1
+                flash_status!("cannot hide the last panel")
+                panel_menu.i_selected[] = 0
+                return
+            end
+            # The current x range (all panels share it) survives the rebuild,
+            # so hiding a panel does not throw away the user's zoom.
+            lims = isempty(axes_list) ? nothing : axes_list[1].finallimits[]
+            xr = isnothing(lims) ? nothing :
+                 (lims.origin[1], lims.origin[1] + lims.widths[1])
+            # Rebuilding replaces this very figure, so it must not run inside
+            # one of its own event callbacks.
+            @async try
+                panels.toggle!(i, xr)
+            catch err
+                @error "could not show/hide panel" exception=(err, catch_backtrace())
+            end
+        end
+    end
+
     on(pan_btn.clicks) do _
         mode[] = (mode[]::Symbol) == :pan ? :none : :pan
         apply_mode!()
@@ -495,6 +520,27 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
         flash_status!("saved $path")
     end
     return nothing
+end
+
+# Width of the "Panels" drop-down menu in the control row (0 without one).
+_panel_menu_width(panels) =
+    (isnothing(panels) || length(panels.names) < 2) ? 0 :
+    clamp(round(Int, 7 * maximum(length, panels.names)) + 50, 90, 220)
+
+# The "Panels" drop-down of a stacked `plotx` figure: one entry per panel,
+# marked `[x]` when the panel is shown and `[ ]` when it is hidden. Picking
+# an entry toggles that panel (see the `selection` handler in
+# `_add_controls!`). `panels` is `nothing` for figures without panels to
+# toggle, or a NamedTuple with `names`, `visible` (one `Bool` per panel) and
+# `toggle!(i, xrange)`, which flips panel `i` and redisplays the figure.
+function _add_panel_menu!(btns, panels, fontsize)
+    (isnothing(panels) || length(panels.names) < 2) && return nothing
+    options = [((v ? "[x] " : "[ ] ") * nm, i)
+               for (i, (nm, v)) in enumerate(zip(panels.names, panels.visible))]
+    return Menu(btns[1, 7]; options, prompt="Panels", default=nothing, direction=:up,
+                searchable=false,
+                fontsize, height=26, width=_panel_menu_width(panels),
+                tellwidth=true)
 end
 
 """
@@ -600,14 +646,14 @@ end
 
 function _show_interactive(builder; figsize=_DEFAULT_PLOTSIZE,
                            fig_name::String="", output_folder="output",
-                           new_screen=true)
+                           new_screen=true, panels=nothing)
     window_size = (figsize[1], figsize[2] + _CONTROLS_HEIGHT)
     fig = Figure(; size=window_size)
     plot_grid = GridLayout(fig[1, 1])
     artifacts = builder(plot_grid)
     axes_list = _extract_axes(artifacts)
     _add_controls!(fig, axes_list, builder, fig_name; output_folder,
-                   fig_width=window_size[1], figsize)
+                   fig_width=window_size[1], figsize, panels)
     _LAST_BUILDER[] = builder
     _LAST_FIGSIZE[] = figsize
     _LAST_AXES[] = axes_list

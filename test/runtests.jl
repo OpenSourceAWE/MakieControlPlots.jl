@@ -133,6 +133,42 @@ Y = X .^ 2
         @test count(p -> p isa Makie.Lines, axs[2].scene.plots) == 2
     end
 
+    @testset "plotx panels menu shows and hides panels" begin
+        import MakieControlPlots: _LAST_BUILDER, _LAST_FIG, _extract_axes, _panel_name
+        import Makie: GridLayout
+
+        plotx(X, Y, 2 .* Y, 3 .* Y; ylabels=["a", "b", "c"], disp=true, fig="panels")
+        menu() = only(filter(b -> b isa Makie.Menu, _LAST_FIG[].content))
+        @test isnothing(menu().selection[])
+        @test first.(menu().options[]) == ["[x] a", "[x] b", "[x] c"]
+        # Hiding a panel redraws the figure without it, in the same window,
+        # and the export builder draws the same panels.
+        menu().selection[] = 2
+        for _ in 1:50
+            length(_extract_axes(_LAST_BUILDER[](GridLayout(Figure()[1, 1])))) == 2 && break
+            sleep(0.1)
+        end
+        axs = _extract_axes(_LAST_BUILDER[](GridLayout(Figure()[1, 1])))
+        @test [ax.ylabel[] for ax in axs] == ["a", "c"]
+        @test axs[1].title[] == ""   # no title given
+        @test axs[end].xlabel[] == "time [s]"
+        @test first.(menu().options[]) == ["[x] a", "[ ] b", "[x] c"]
+        # The last shown panel cannot be hidden.
+        plotx(X, Y, 2 .* Y; disp=true, fig="panels")
+        menu().selection[] = 1
+        sleep(0.5)
+        menu().selection[] = 2
+        sleep(0.5)
+        @test first.(menu().options[]) == ["[ ] panel 1", "[x] panel 2"]
+        # A single panel has nothing to toggle.
+        plotx(X, Y; disp=true, fig="panels")
+        @test isempty(filter(b -> b isa Makie.Menu, _LAST_FIG[].content))
+        @test _panel_name(["\$\\alpha_{x}\$"], nothing, 1) == "alpha_x"
+        @test _panel_name([["l", "r"]], nothing, 1) == "l / r"
+        @test _panel_name(nothing, [["s", "c"]], 1) == "s, c"
+        MakieControlPlots.close("panels")
+    end
+
     @testset "plotx twin y-axis needs two curves" begin
         import MakieControlPlots: _LAST_BUILDER, _extract_axes
         import Makie: GridLayout

@@ -65,8 +65,11 @@ end
 # condition that must hold, rather than an indirect proxy. Extra window
 # height is shared equally across the `n` stacked channels (matching how
 # plot_grid's inner rows divide space), so the worst channel's overflow
-# must be multiplied by `n` to fully close the gap.
-function _predict_row1_deficit(builder, target_h, window_w, n)
+# must be multiplied by `n` to fully close the gap. `panels` is passed on to
+# `_add_controls!` so the probe's control row has the same "Panels" menu as
+# the displayed one: a wide menu can push the status text onto a second row,
+# which takes height from the plots.
+function _predict_row1_deficit(builder, target_h, window_w, n; panels=nothing)
     prev_backend = Makie.current_backend()
     CairoMakie.activate!()
     deficit = try
@@ -75,7 +78,7 @@ function _predict_row1_deficit(builder, target_h, window_w, n)
         artifacts = builder(plot_grid)
         axes_list = _extract_axes(artifacts)
         _add_controls!(fig_probe, axes_list, builder, "__legend_probe__";
-                       figsize=(window_w, target_h))
+                       figsize=(window_w, target_h), panels)
         # The builder reports each channel's own axislegend (`nothing` for a
         # channel that got none), so a legend is paired with the axis that
         # owns it by construction. Recovering that pairing geometrically —
@@ -459,7 +462,7 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
                                         fig_name=fig, output_folder, new_screen, panels)
             elseif any(>(0), needed_hs[visible])
                 deficit = _predict_row1_deficit(builder, size_px[2], size_px[1],
-                                                count(visible))
+                                                count(visible); panels)
                 display_px = (size_px[1], size_px[2] + deficit)
                 res = _show_interactive(builder; figsize=display_px, fig_name=fig,
                                         output_folder, new_screen, panels)

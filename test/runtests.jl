@@ -174,6 +174,15 @@ Y = X .^ 2
         menu().selection[] = 2
         sleep(0.5)
         @test Tuple(Makie.widths(_LAST_FIG[].scene.viewport[])) == (1000, 900)
+        # Long panel names widen the menu enough to push the status text onto
+        # a second row; the window must still leave room for a tall legend.
+        plotx(X, [k .* Y for k in 1:12], 2 .* Y;
+              ylabels=["a very long panel name one", "another long panel name"],
+              labels=[["curve $k" for k in 1:12], nothing], disp=true, fig="panels")
+        leg = only(filter(b -> b isa Makie.Legend, _LAST_FIG[].content))
+        ax1 = MakieControlPlots._LAST_AXES[][1]
+        @test leg.layoutobservables.computedbbox[].origin[2] >=
+              ax1.layoutobservables.computedbbox[].origin[2] - 1
         # A single panel has nothing to toggle.
         plotx(X, Y; disp=true, fig="panels")
         @test isempty(filter(b -> b isa Makie.Menu, _LAST_FIG[].content))

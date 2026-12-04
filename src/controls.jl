@@ -537,10 +537,22 @@ function _add_panel_menu!(btns, panels, fontsize)
     (isnothing(panels) || length(panels.names) < 2) && return nothing
     options = [((v ? "[x] " : "[ ] ") * nm, i)
                for (i, (nm, v)) in enumerate(zip(panels.names, panels.visible))]
+    # A search box is pointless for a handful of panels, but `searchable` only
+    # exists since Makie 0.24.14, and older Menus reject unknown keywords.
+    extra = _menu_has_searchable() ? (; searchable=false) : (;)
     return Menu(btns[1, 7]; options, prompt="Panels", default=nothing, direction=:up,
-                searchable=false,
                 fontsize, height=26, width=_panel_menu_width(panels),
-                tellwidth=true)
+                tellwidth=true, extra...)
+end
+
+# Whether the installed Makie's `Menu` has the `searchable` attribute.
+function _menu_has_searchable()
+    for f in (() -> Makie.attribute_names(Menu),
+              () -> Makie.MakieCore.attribute_names(Menu))  # Makie < 0.24
+        names = try f() catch; continue end
+        return :searchable in names
+    end
+    return false
 end
 
 """

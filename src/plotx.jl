@@ -446,7 +446,7 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
             return (; axes=all_axes, legends=legends_arr)
         end
         panels = (; names=[_panel_name(ylabels, labels, i) for i in 1:n],
-                  visible, toggle! = nothing)
+                  visible, pending=Ref(false), toggle! = nothing)
         show_plot! = function()
             if any(>(0), needed_hs[visible])
                 deficit = _predict_row1_deficit(builder, size_px[2], size_px[1],

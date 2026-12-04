@@ -160,6 +160,14 @@ Y = X .^ 2
         menu().selection[] = 2
         sleep(0.5)
         @test first.(menu().options[]) == ["[ ] panel 1", "[x] panel 2"]
+        # Two selections queued before the first toggle ran: the second is
+        # ignored, so the last shown panel is not hidden along with the first.
+        plotx(X, Y, 2 .* Y; disp=true, fig="panels")
+        m = menu()
+        m.selection[] = 1
+        m.selection[] = 2
+        sleep(0.5)
+        @test first.(menu().options[]) == ["[ ] panel 1", "[x] panel 2"]
         # A single panel has nothing to toggle.
         plotx(X, Y; disp=true, fig="panels")
         @test isempty(filter(b -> b isa Makie.Menu, _LAST_FIG[].content))

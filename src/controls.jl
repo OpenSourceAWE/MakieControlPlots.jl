@@ -476,6 +476,15 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
     if !isnothing(panel_menu)
         on(panel_menu.selection) do i
             isnothing(i) && return
+            # The toggle runs in a task, after this check. A second selection
+            # queued before it ran would pass the check against the same, not
+            # yet updated `visible`, so both could hide panels — the last one
+            # included. Selections are therefore ignored until the pending
+            # toggle has redrawn the figure.
+            if panels.pending[]
+                panel_menu.i_selected[] = 0
+                return
+            end
             if panels.visible[i] && count(panels.visible) == 1
                 flash_status!("cannot hide the last panel")
                 panel_menu.i_selected[] = 0
@@ -488,10 +497,13 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
                  (lims.origin[1], lims.origin[1] + lims.widths[1])
             # Rebuilding replaces this very figure, so it must not run inside
             # one of its own event callbacks.
+            panels.pending[] = true
             @async try
                 panels.toggle!(i, xr)
             catch err
                 @error "could not show/hide panel" exception=(err, catch_backtrace())
+            finally
+                panels.pending[] = false
             end
         end
     end
@@ -531,7 +543,8 @@ _panel_menu_width(panels) =
 # marked `[x]` when the panel is shown and `[ ]` when it is hidden. Picking
 # an entry toggles that panel (see the `selection` handler in
 # `_add_controls!`). `panels` is `nothing` for figures without panels to
-# toggle, or a NamedTuple with `names`, `visible` (one `Bool` per panel) and
+# toggle, or a NamedTuple with `names`, `visible` (one `Bool` per panel),
+# `pending` (a `Ref{Bool}`, true while a toggle is being drawn) and
 # `toggle!(i, xrange)`, which flips panel `i` and redisplays the figure.
 function _add_panel_menu!(btns, panels, fontsize)
     (isnothing(panels) || length(panels.names) < 2) && return nothing

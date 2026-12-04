@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## v0.1.26 04-12-2026
+
+### Added
+- A "Panels" drop-down menu in the control row of `plotx` figures with two or more
+  panels: picking a panel shows or hides it. The other panels fill the window, the
+  zoomed x range is kept, and PNG/PDF exports contain only the shown panels.
+
 ## v0.1.25 02-12-2026
 
 ### Added

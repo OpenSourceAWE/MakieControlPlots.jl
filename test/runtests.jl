@@ -133,6 +133,65 @@ Y = X .^ 2
         @test count(p -> p isa Makie.Lines, axs[2].scene.plots) == 2
     end
 
+    @testset "plotx panels menu shows and hides panels" begin
+        import MakieControlPlots: _LAST_BUILDER, _LAST_FIG, _extract_axes, _panel_name
+        import Makie: GridLayout
+
+        plotx(X, Y, 2 .* Y, 3 .* Y; ylabels=["a", "b", "c"], disp=true, fig="panels")
+        menu() = only(filter(b -> b isa Makie.Menu, _LAST_FIG[].content))
+        @test isnothing(menu().selection[])
+        @test first.(menu().options[]) == ["[x] a", "[x] b", "[x] c"]
+        # Hiding a panel redraws the figure without it, in the same window,
+        # and the export builder draws the same panels.
+        menu().selection[] = 2
+        for _ in 1:50
+            length(_extract_axes(_LAST_BUILDER[](GridLayout(Figure()[1, 1])))) == 2 && break
+            sleep(0.1)
+        end
+        axs = _extract_axes(_LAST_BUILDER[](GridLayout(Figure()[1, 1])))
+        @test [ax.ylabel[] for ax in axs] == ["a", "c"]
+        @test axs[1].title[] == ""   # no title given
+        @test axs[end].xlabel[] == "time [s]"
+        @test first.(menu().options[]) == ["[x] a", "[ ] b", "[x] c"]
+        # The last shown panel cannot be hidden.
+        plotx(X, Y, 2 .* Y; disp=true, fig="panels")
+        menu().selection[] = 1
+        sleep(0.5)
+        menu().selection[] = 2
+        sleep(0.5)
+        @test first.(menu().options[]) == ["[ ] panel 1", "[x] panel 2"]
+        # Two selections queued before the first toggle ran: the second is
+        # ignored, so the last shown panel is not hidden along with the first.
+        plotx(X, Y, 2 .* Y; disp=true, fig="panels")
+        m = menu()
+        m.selection[] = 1
+        m.selection[] = 2
+        sleep(0.5)
+        @test first.(menu().options[]) == ["[ ] panel 1", "[x] panel 2"]
+        # A toggle keeps the size the user resized the window to.
+        plotx(X, Y, 2 .* Y, 3 .* Y; disp=true, fig="panels")
+        resize!(_LAST_FIG[], 1000, 900)
+        menu().selection[] = 2
+        sleep(0.5)
+        @test Tuple(Makie.widths(_LAST_FIG[].scene.viewport[])) == (1000, 900)
+        # Long panel names widen the menu enough to push the status text onto
+        # a second row; the window must still leave room for a tall legend.
+        plotx(X, [k .* Y for k in 1:12], 2 .* Y;
+              ylabels=["a very long panel name one", "another long panel name"],
+              labels=[["curve $k" for k in 1:12], nothing], disp=true, fig="panels")
+        leg = only(filter(b -> b isa Makie.Legend, _LAST_FIG[].content))
+        ax1 = MakieControlPlots._LAST_AXES[][1]
+        @test leg.layoutobservables.computedbbox[].origin[2] >=
+              ax1.layoutobservables.computedbbox[].origin[2] - 1
+        # A single panel has nothing to toggle.
+        plotx(X, Y; disp=true, fig="panels")
+        @test isempty(filter(b -> b isa Makie.Menu, _LAST_FIG[].content))
+        @test _panel_name(["\$\\alpha_{x}\$"], nothing, 1) == "alpha_x"
+        @test _panel_name([["l", "r"]], nothing, 1) == "l / r"
+        @test _panel_name(nothing, [["s", "c"]], 1) == "s, c"
+        MakieControlPlots.close("panels")
+    end
+
     @testset "plotx twin y-axis needs two curves" begin
         import MakieControlPlots: _LAST_BUILDER, _extract_axes
         import Makie: GridLayout

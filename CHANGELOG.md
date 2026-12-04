@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## Unreleased
+## v0.1.26 04-12-2026
 
 ### Added
 - A "Panels" drop-down menu in the control row of `plotx` figures with two or more

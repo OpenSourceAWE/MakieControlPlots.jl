@@ -35,6 +35,8 @@ This package provides the following features:
 - the `plot2d` function can create fast animations of particle systems,
   connected with segments
 - bode plots using the `bode_plot()` function
+- airfoil polars (Cl, Cd and Cm over the angle of attack) using the
+  `plot_polars()` function
 - LaTeX can be used for the labels
 - the parameters of the plot commands are stored in a struct and returned
 - this struct can be displayed again or stored in a file and loaded; the
@@ -496,6 +498,53 @@ axes, in Makie's format, e.g. `xticks=([0.01, 0.1, 1], ["0.01", "0.1", "1"])`.
 
 For using this function you need to do `using ControlSystemsBase` first, because
 this is a package extension.
+
+### Airfoil polars
+
+`plot_polars` shows Cl, Cd, Cm and L/D over the angle of attack side by side, e.g. to
+compare CFD results with wind tunnel measurements. Each polar is a `NamedTuple` with
+the vector `alpha` [°] and any of `cl`, `cd`, `cm` and `ld` (the lift-to-drag ratio,
+e.g. `ld = cl ./ cd`); a panel is shown only if at least one polar has data for it.
+Four panels are shown in a 2×2 grid, any other number in one row.
+
+```julia
+using MakieControlPlots
+
+α = -4:2:16
+measured = (alpha=α, cl=0.11 .* α, cd=0.008 .+ 0.0001 .* α .^ 2, label="experiment",
+            scatter=true)
+computed = (alpha=α, cl=0.105 .* α, cd=0.009 .+ 0.0001 .* α .^ 2,
+            cm=0.001 .* α, label="CFD")
+plot_polars(measured, computed; title="Polars", disp=true)
+```
+
+The example `examples/polars.jl` compares CFD results of the NACA0012 with the
+measurements of Ladson (NASA TM-4074):
+
+<p align="center"><img src="./docs/polars.png" width="700" /></p>
+
+The example `examples/polars_depower.jl` compares the CFD polars of a powered and a
+depowered kite wing, with the L/D ratio as a fourth panel in a 2×2 grid.
+
+Full function signature:
+
+```julia
+plot_polars(polars...; title="", xlabel=L"\alpha \; [^\circ]",
+            ylabels=[L"C_\mathrm{l}", L"C_\mathrm{d}", L"C_\mathrm{m}",
+                     L"C_\mathrm{l}/C_\mathrm{d}"],
+            xlims=nothing, cl_lims=nothing, cd_lims=nothing, cm_lims=nothing,
+            ld_lims=nothing, note="", fig="polars",
+            legend_position=[:lt, :lt, :lb, :rb],
+            labelsize=18, legendsize=14, titlesize=18, grid=true,
+            output_folder="output", disp=false, new_screen=true)
+```
+
+Optional fields of a polar: `label` (the legend entry), `scatter=true` (markers only,
+for measurements, drawn in black with a different marker each), `markers=true`
+(markers on the line), `converged` (a `Bool` vector; points that did not converge
+are drawn as open markers) and `color`, `marker`, `linestyle`. To show the pressure
+and friction drag as extra curves, pass them as extra polars with only `alpha` and
+`cd`. `note` is a line of text below the panels.
 
 ### 2D video
 

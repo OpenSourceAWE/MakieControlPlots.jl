@@ -29,15 +29,12 @@ xvfb-run julia --project -e 'using Pkg; Pkg.test()'   # headless (as CI does)
 ./bin/release             # tag+notify JuliaRegistrator (checks CHANGELOG/Project version match)
 ```
 
-Run a single testset by editing/filtering in `test/runtests.jl` (it's one
-flat `@testset "MakieControlPlots"` with nested testsets) or with:
-
-```bash
-julia --project -e 'using Pkg; Pkg.test(; test_args=["some filter"])'
-```
-
-There's no built-in filter mechanism beyond commenting out testsets — the
-suite is small enough that it's normally run in full. `test/ttfp.jl` is a
+The tests are split into one file per source file, `test/test-<source>.jl`
+(e.g. `test/test-polars.jl` for `src/polars.jl`); `test/setup.jl` holds the
+shared `using` lines and test data, and `test/runtests.jl` includes all test
+files inside one `@testset "MakieControlPlots"`. Each test file can be run on
+its own in a REPL started with the main project, e.g.
+`include("test/test-polars.jl")`. `test/ttfp.jl` is a
 standalone time-to-first-plot benchmark, run directly with `time ./test/ttfp.jl`,
 not part of `Pkg.test()`.
 

@@ -2,7 +2,7 @@
 
 julia_version = "1.13.4"
 manifest_format = "2.1"
-project_hash = "edaa84b4ed01987ec7f7a55b3b25ac112ca34822"
+project_hash = "6b2f0f7cc116add036d65354050ef4af6236ea67"
 
 [[deps.AbstractFFTs]]
 deps = ["LinearAlgebra"]
@@ -1159,7 +1159,7 @@ version = "0.24.17"
     DynamicQuantities = "06fc5a27-2a28-4c7c-a15d-362465fb6821"
 
 [[deps.MakieControlPlots]]
-deps = ["CairoMakie", "Dates", "GLMakie", "GridLayoutBase", "JLD2", "LaTeXStrings", "Makie", "Pkg", "PrecompileTools", "Printf", "StaticArraysCore"]
+deps = ["CairoMakie", "Dates", "GLMakie", "GridLayoutBase", "InteractiveUtils", "JLD2", "LaTeXStrings", "Makie", "Pkg", "PrecompileTools", "Printf", "StaticArraysCore"]
 path = "."
 uuid = "6d616b69-6563-4f6e-8472-6f6c706c6f74"
 version = "0.1.27"

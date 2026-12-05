@@ -398,6 +398,56 @@ Y = X .^ 2
         end
     end
 
+    @testset "export and layout probes keep the active backend" begin
+        import CairoMakie
+        import MakieControlPlots: _export_figure, _LAST_BUILDER,
+                                  _GL_UNAVAILABLE, _with_cairo, GLMakie
+        prev_backend = Makie.current_backend()
+        prev_gl_unavailable = _GL_UNAVAILABLE[]
+        try
+            mktempdir() do dir
+                plotx(X, Y, 2 .* Y; ylabels=["a","b"], labels=["a","b"],
+                      disp=true)
+                builder = _LAST_BUILDER[]
+
+                # A backend chosen by the user stays active.
+                _GL_UNAVAILABLE[] = false
+                CairoMakie.activate!()
+                _export_figure(joinpath(dir, "a.png"), builder)
+                @test Makie.current_backend() === CairoMakie
+                plotx(X, Y, 2 .* Y; ylabels=["a","b"], labels=["a","b"],
+                      disp=true)
+                @test Makie.current_backend() === CairoMakie
+
+                # GLMakie is restored when it was active and usable.
+                GLMakie.activate!()
+                _export_figure(joinpath(dir, "b.png"), builder)
+                @test Makie.current_backend() === GLMakie
+                @test _with_cairo(() -> Makie.current_backend()) === CairoMakie
+                @test Makie.current_backend() === GLMakie
+
+                # The headless fallback survives an export and a plotx call.
+                _GL_UNAVAILABLE[] = true
+                CairoMakie.activate!()
+                _export_figure(joinpath(dir, "c.png"), builder)
+                @test Makie.current_backend() === CairoMakie
+                plotx(X, Y, 2 .* Y; ylabels=["a","b"], labels=["a","b"],
+                      disp=true)
+                @test Makie.current_backend() === CairoMakie
+            end
+        finally
+            _GL_UNAVAILABLE[] = prev_gl_unavailable
+            prev_backend isa Module && prev_backend.activate!()
+        end
+    end
+
+    @testset "clipboard copy reports whether it worked" begin
+        import MakieControlPlots: _copy_clipboard
+        # CI may have no clipboard tool: then the copy must fail with a
+        # warning instead of an error, and the caller must be told.
+        @test _copy_clipboard("[(0.5, 0.25)]") isa Bool
+    end
+
     @testset "export preserves zoom" begin
         import CairoMakie, Makie
         import Makie: GridLayout, FileIO

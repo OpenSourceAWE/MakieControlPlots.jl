@@ -27,8 +27,7 @@ end
 function _legend_row_height_px(labels_vec, legendsize, has_title, title_str,
                                titlesize, has_xlabel, xlabel_str, xlsize)
     isempty(labels_vec) && return 0
-    CairoMakie.activate!()
-    h = try
+    h = _with_cairo() do
         fig = Figure(size=(200, 1000))
         ax = Axis(fig[1, 1]; title=has_title ? title_str : "",
                   titlesize=titlesize, titlefont=TITLE_FONT)
@@ -44,8 +43,6 @@ function _legend_row_height_px(labels_vec, legendsize, has_title, title_str,
         prot = ax.layoutobservables.protrusions[]
         content_h = leg.layoutobservables.computedbbox[].widths[2]
         prot.top + content_h + prot.bottom
-    finally
-        GLMakie.activate!()
     end
     return round(Int, h)
 end
@@ -72,9 +69,7 @@ end
 # the same column of user buttons right of the plots.
 function _predict_row1_deficit(builder, target_h, window_w, n; panels=nothing,
                                callbacks=nothing)
-    prev_backend = Makie.current_backend()
-    CairoMakie.activate!()
-    deficit = try
+    deficit = _with_cairo() do
         fig_probe = Figure(; size=(window_w + _controls_width(callbacks),
                                     target_h + _CONTROLS_HEIGHT))
         plot_grid = GridLayout(fig_probe[1, 1])
@@ -102,8 +97,6 @@ function _predict_row1_deficit(builder, target_h, window_w, n; panels=nothing,
             max_overflow = max(max_overflow, ax_bbox.origin[2] - leg_bottom)
         end
         max_overflow * n
-    finally
-        prev_backend === GLMakie && GLMakie.activate!()
     end
     return ceil(Int, deficit)
 end

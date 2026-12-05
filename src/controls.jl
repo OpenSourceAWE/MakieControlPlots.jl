@@ -9,6 +9,26 @@ const _CONTROLS_HEIGHT = 40
 const _CALLBACK_COL_GAP = 12
 const _DEFAULT_PLOTSIZE = (640, 480)
 const _GL_UNAVAILABLE = Ref(false)
+
+# Run `f()` with CairoMakie as the active backend, then restore the backend
+# that was active before. GLMakie is not restored once it is known to be
+# unusable (`_GL_UNAVAILABLE`), so the headless CairoMakie fallback survives
+# exports and layout probes; a backend chosen by the user (e.g. WGLMakie)
+# is restored as is.
+function _with_cairo(f)
+    prev = Makie.current_backend()
+    prev === CairoMakie && return f()
+    CairoMakie.activate!()
+    try
+        return f()
+    finally
+        if prev === GLMakie
+            _GL_UNAVAILABLE[] || GLMakie.activate!()
+        elseif prev isa Module
+            prev.activate!()
+        end
+    end
+end
 # Figure names whose user callback is still running; clicks on their user
 # buttons are ignored until it is done. Keyed by name rather than per figure,
 # because a callback usually replaces the figure whose button started it.
@@ -198,15 +218,26 @@ function _set_interaction_active!(ax::Axis, name::Symbol, active::Bool)
     return nothing
 end
 
+# Copy `str` to the system clipboard and return whether that worked. On a
+# Wayland session `wl-copy` is used if it is installed: Julia's `clipboard`
+# would prefer `xclip`/`xsel`, which only reach the XWayland clipboard. In all
+# other cases (X11, macOS, Windows, or Wayland without `wl-copy`) Julia's own
+# `clipboard` picks the right tool.
 function _copy_clipboard(str::String)
     try
-        open(`wl-copy`, "w") do io
-            print(io, str)
+        if Sys.islinux() && haskey(ENV, "WAYLAND_DISPLAY") &&
+           Sys.which("wl-copy") !== nothing
+            open(`wl-copy`, "w") do io
+                print(io, str)
+            end
+        else
+            InteractiveUtils.clipboard(str)
         end
+        return true
     catch err
-        @warn "could not copy to clipboard via wl-copy" err
+        @warn "could not copy to the clipboard" err
+        return false
     end
-    return nothing
 end
 
 function _ensure_folder(folder)
@@ -645,8 +676,8 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
         coords = "[" *
             join((fmt_pt(ax, p) for (ax, p) in zip(pt_axes, pts)), ", ") *
             "]"
-        _copy_clipboard(coords)
-        flash_status!("copied $coords")
+        flash_status!(_copy_clipboard(coords) ? "copied $coords" :
+                                                "copy failed: $coords")
     end
 
     if !isnothing(panel_menu)
@@ -771,15 +802,12 @@ function _export_figure(filename::String, builder, source_axes=nothing;
     if source_axes !== nothing
         _copy_limits!(_extract_axes(artifacts), source_axes)
     end
-    CairoMakie.activate!()
-    try
+    _with_cairo() do
         if endswith(lowercase(filename), ".png")
             Makie.save(filename, fig; px_per_unit=1)
         else
             Makie.save(filename, fig)
         end
-    finally
-        GLMakie.activate!()
     end
     return filename
 end

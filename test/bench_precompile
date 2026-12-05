@@ -35,8 +35,9 @@ open(\"times.txt\", \"w\") do io
         end
     end
     println(io)
-    println(io, \"installation:        \", round(t_inst.time; digits=1), \" s\")
-    println(io, \"precompilation:     \", round(t_prec.time; digits=1), \" s\")
+    line(label, t) = println(io, rpad(label * \":\", 20), lpad(round(t; digits=1), 5), \" s\")
+    line(\"installation\", t_inst.time)
+    line(\"precompilation\", t_prec.time)
 end
 "
 
@@ -45,9 +46,10 @@ julia --project="." -e '
 t_load = @timed eval(:(using MakieControlPlots))
 t_plot = @timed eval(:(display(plot(1:10))))
 open("times.txt", "a") do io
-    println(io, "loading package:    ", round(t_load.time; digits=1), " s")
-    println(io, "first plot:         ", round(t_plot.time; digits=1), " s")
-    println(io, "time to first plot: ", round(t_load.time + t_plot.time; digits=1), " s")
+    line(label, t) = println(io, rpad(label * ":", 20), lpad(round(t; digits=1), 5), " s")
+    line("loading package", t_load.time)
+    line("first plot", t_plot.time)
+    line("time to first plot", t_load.time + t_plot.time)
 end
 MakieControlPlots.close("all")
 '
@@ -58,15 +60,15 @@ cat times.txt
 
 # On AMD Ryzen 9 7950X
 # Julia 1.13.4, 32 threads available
-# installation:       13.2 s
+# installation:        13.2 s
 # precompilation:     123.3 s
-# loading package:    2.3 s
-# first plot:         1.8 s
-# time to first plot: 4.0 s
+# loading package:      2.3 s
+# first plot:           1.8 s
+# time to first plot:   4.0 s
 
 # Julia 1.14.0-beta2, 32 threads available
-# installation:       9.3 s
+# installation:        9.3 s
 # precompilation:     78.1 s
-# loading package:    1.2 s
-# first plot:         1.4 s
-# time to first plot: 2.6 s
+# loading package:     1.2 s
+# first plot:          1.4 s
+# time to first plot:  2.6 s

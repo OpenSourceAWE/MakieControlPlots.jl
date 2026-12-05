@@ -31,9 +31,9 @@ The main problems are:
 
 1. Several functions always switch the global Makie backend back to GLMakie.
    This undoes the CairoMakie fallback on machines without OpenGL. It also
-   overrides a backend that the user selected (finding 1).
+   overrides a backend that the user selected (finding 1, **fixed**).
 2. "Copy value to clipboard" works only on Wayland, but it always reports
-   success (finding 2).
+   success (finding 2, **fixed**).
 3. Some fixes made in `plotx` were not applied to `plot` and `plotxy`:
    `(values, labels)` x ticks on log axes, and LaTeX legend labels
    (findings 3 and 4).
@@ -45,6 +45,9 @@ The main problems are:
 ## High
 
 ### 1. Backend is always reset to GLMakie
+
+**Status: fixed** in [PR #26](https://github.com/OpenSourceAWE/MakieControlPlots.jl/pull/26).
+The helper `_with_cairo` restores the previous backend in all three places.
 
 Locations: [controls.jl:598-607](../src/controls.jl#L598-L607) (`_export_figure`),
 [plotx.jl:30-49](../src/plotx.jl#L30-L49) (`_legend_row_height_px`).
@@ -82,6 +85,10 @@ end
 ```
 
 ### 2. Clipboard copy works only on Wayland and always reports success
+
+**Status: fixed** in [PR #26](https://github.com/OpenSourceAWE/MakieControlPlots.jl/pull/26).
+`wl-copy` is used on Wayland if installed, `InteractiveUtils.clipboard`
+otherwise; a failed copy shows `copy failed` in the status line.
 
 Locations: [controls.jl:49-58](../src/controls.jl#L49-L58),
 [controls.jl:472-473](../src/controls.jl#L472-L473).
@@ -344,8 +351,8 @@ constructor (`Base.@kwdef`) would make them safer.
 
 ## Suggested order of work
 
-1. Finding 1 (backend restore). This is a small change with a large effect.
-2. Finding 2 (clipboard on other platforms).
+1. ~~Finding 1 (backend restore). This is a small change with a large effect.~~ Done.
+2. ~~Finding 2 (clipboard on other platforms).~~ Done.
 3. Findings 3, 8 and 16 together (one axis-setup helper).
 4. Findings 4 and 5.
 5. Finding 6, if users plot long time series in value mode.

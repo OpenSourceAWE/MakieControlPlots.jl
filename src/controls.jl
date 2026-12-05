@@ -28,20 +28,92 @@ _callback_btn_width(callbacks) =
 _controls_width(callbacks=nothing) =
     _has_callbacks(callbacks) ? _callback_btn_width(callbacks) + _CALLBACK_COL_GAP : 0
 
-# `callbacks` is `nothing` or a vector of `(name, f)` tuples: `name` is the
-# label of a button, `f` a function without arguments called on a click.
+# `callbacks` is `nothing` or a vector of `(name, f)` or `(name, f, slow)`
+# tuples: `name` is the label of a button, `f` a function without arguments
+# called on a click. With `slow=true` (default `false`) the mouse cursor is an
+# hourglass while `f` runs.
 function _check_callbacks(callbacks)
     isnothing(callbacks) && return nothing
     callbacks isa AbstractVector ||
-        throw(ArgumentError("callbacks must be a vector of (name, function) tuples"))
+        throw(ArgumentError("callbacks must be a vector of (name, function) or (name, function, slow) tuples"))
     for c in callbacks
-        (c isa Tuple && length(c) == 2) ||
-            throw(ArgumentError("each entry of callbacks must be a (name, function) tuple, got $(repr(c))"))
+        (c isa Tuple && length(c) in (2, 3)) ||
+            throw(ArgumentError("each entry of callbacks must be a (name, function) or (name, function, slow) tuple, got $(repr(c))"))
         name, f = c
         (name isa AbstractString && !isempty(name)) ||
             throw(ArgumentError("the name of a callback must be a non-empty string, got $(repr(name))"))
         applicable(f) ||
             throw(ArgumentError("the callback of button \"$name\" must be callable without arguments"))
+        (length(c) == 2 || c[3] isa Bool) ||
+            throw(ArgumentError("the third element (slow) of callback \"$name\" must be a Bool, got $(repr(c[3]))"))
+    end
+    return nothing
+end
+
+_callback_slow(c) = length(c) == 3 ? c[3]::Bool : false
+
+# An hourglass for the mouse cursor while a slow callback runs: GLFW has no
+# standard "busy" cursor shape. `#` is black, `o` white, `s` sand, ` ` clear;
+# each character is drawn as 2x2 pixels.
+const _HOURGLASS_ART = [
+    "################",
+    "#oooooooooooooo#",
+    "################",
+    " #ssssssssssss# ",
+    "  #ssssssssss#  ",
+    "   #ssssssss#   ",
+    "    #ssssss#    ",
+    "     #ssss#     ",
+    "     #osso#     ",
+    "    #oossoo#    ",
+    "   #oossssoo#   ",
+    "  #oossssssoo#  ",
+    " #ssssssssssss# ",
+    "################",
+    "#oooooooooooooo#",
+    "################"]
+const _BUSY_CURSOR = Ref{Any}(nothing)
+# Names of the windows that show the busy cursor.
+const _BUSY_WINDOWS = Set{String}()
+
+function _hourglass_image()
+    colors = Dict(' ' => (0x00, 0x00, 0x00, 0x00), '#' => (0x00, 0x00, 0x00, 0xff),
+                  'o' => (0xff, 0xff, 0xff, 0xff), 's' => (0xd9, 0xa4, 0x41, 0xff))
+    n = length(_HOURGLASS_ART)
+    img = Matrix{NTuple{4, UInt8}}(undef, 2n, 2n)
+    for (r, row) in enumerate(_HOURGLASS_ART), (c, ch) in enumerate(row)
+        img[2r-1:2r, 2c-1:2c] .= Ref(colors[ch])
+    end
+    return img
+end
+
+# The GLFW window of figure `fig_name`, or `nothing` without one (headless,
+# CairoMakie fallback, window closed).
+function _glfw_window(fig_name)
+    screen = get(_SCREENS, fig_name, nothing)
+    (screen isa GLMakie.Screen && isopen(screen)) || return nothing
+    return screen.glscreen
+end
+
+# Shows the hourglass cursor in window `fig_name` (`busy=true`) or the
+# default cursor again. Best effort: a failure must not break the callback.
+function _set_busy_cursor!(fig_name, busy::Bool)
+    busy ? push!(_BUSY_WINDOWS, fig_name) : delete!(_BUSY_WINDOWS, fig_name)
+    win = _glfw_window(fig_name)
+    isnothing(win) && return nothing
+    GLFW = GLMakie.GLFW
+    try
+        if busy
+            if isnothing(_BUSY_CURSOR[])
+                n = length(_HOURGLASS_ART)
+                _BUSY_CURSOR[] = GLFW.CreateCursor(_hourglass_image(), (n, n))
+            end
+            GLFW.SetCursor(win, _BUSY_CURSOR[])
+        else
+            GLFW.SetCursor(win, nothing)
+        end
+    catch err
+        @debug "could not set the mouse cursor" exception=err
     end
     return nothing
 end
@@ -49,16 +121,23 @@ end
 # Calls the callback `f` of button `name` in figure `fig_name`. A callback
 # usually redraws the figure whose button started it, which must not happen
 # inside one of the figure's own event callbacks, so it runs in a task. Errors
-# are logged and shown in the status text instead of killing the window.
-function _run_callback(f, name, fig_name, flash_status!)
+# are logged and shown in the status text instead of killing the window. With
+# `slow=true` the window shows an hourglass cursor while `f` runs.
+function _run_callback(f, name, fig_name, flash_status!; slow=false)
     fig_name in _CALLBACK_PENDING && return nothing
     push!(_CALLBACK_PENDING, fig_name)
     @async try
+        if slow
+            _set_busy_cursor!(fig_name, true)
+            # let the window system show the cursor before `f` may block
+            yield()
+        end
         f()
     catch err
         @error "callback of button \"$name\" failed" exception=(err, catch_backtrace())
         flash_status!("button \"$name\" failed: " * sprint(showerror, err))
     finally
+        slow && _set_busy_cursor!(fig_name, false)
         delete!(_CALLBACK_PENDING, fig_name)
     end
     return nothing
@@ -367,9 +446,11 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
     if _has_callbacks(callbacks)
         user_btns = GridLayout(fig[1, 2]; valign=:top, tellheight=false)
         btn_w = _callback_btn_width(callbacks)
-        for (k, (name, f)) in enumerate(callbacks)
+        for (k, c) in enumerate(callbacks)
+            name, f = c
+            slow = _callback_slow(c)
             b = mkbtn_at(user_btns[k, 1], name; width=btn_w)
-            on(_ -> _run_callback(f, name, fig_name, flash_status!), b.clicks)
+            on(_ -> _run_callback(f, name, fig_name, flash_status!; slow), b.clicks)
         end
         rowgap!(user_btns, 4)
         colgap!(fig.layout, 1, _CALLBACK_COL_GAP)

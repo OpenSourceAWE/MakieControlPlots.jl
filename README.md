@@ -191,7 +191,9 @@ need an explicit color have to name one.
 tuples. Each tuple adds a button labeled `name` to a column at the right side
 of the window, next to the top of the plots. The window is wider by that
 column, so the plots keep their size. A click calls `f()`, a function without
-arguments.
+arguments. An optional third element `slow` (default `false`), as in
+`(name, f, true)`, shows an hourglass mouse cursor while `f` runs; use it for
+callbacks that take a noticeable time.
 To show a different plot in the same window, `f` calls `plotx` again with the
 same `fig` name, `disp=true` and the same `callbacks`:
 

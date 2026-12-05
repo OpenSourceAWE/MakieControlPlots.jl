@@ -205,6 +205,9 @@ Y = X .^ 2
         @test_throws ArgumentError _check_callbacks([("", () -> 1)])
         @test_throws ArgumentError _check_callbacks([(:a, () -> 1)])
         @test_throws ArgumentError _check_callbacks([("a", x -> x)])
+        @test _check_callbacks([("a", () -> 1, true), ("b", () -> 2, false)]) === nothing
+        @test_throws ArgumentError _check_callbacks([("a", () -> 1, 1)])
+        @test_throws ArgumentError _check_callbacks([("a", () -> 1, true, 1)])
         @test_throws ArgumentError plotx(X, Y; callbacks=[("a", 1)])
         @test _controls_width([("a", () -> 1)]) > _controls_width(nothing) == 0
 
@@ -270,6 +273,23 @@ Y = X .^ 2
         @test _LAST_FIG[] === fig_before
         @test ylabels() == ["a", "b"]
         @test isempty(MakieControlPlots._CALLBACK_PENDING)
+        # A slow callback shows the busy cursor while it runs, and only then.
+        busy_seen = Ref(false)
+        push!(buttons, ("slow", () -> (sleep(0.3);
+                                       busy_seen[] = "callbacks" in MakieControlPlots._BUSY_WINDOWS;
+                                       show1()), true))
+        push!(buttons, ("fast", () -> (busy_seen[] = "callbacks" in MakieControlPlots._BUSY_WINDOWS;
+                                       show1())))
+        show1()
+        user_btn("slow").clicks[] += 1
+        @test wait_until(() -> busy_seen[] && isempty(MakieControlPlots._CALLBACK_PENDING))
+        @test isempty(MakieControlPlots._BUSY_WINDOWS)
+        busy_seen[] = true
+        user_btn("fast").clicks[] += 1
+        @test wait_until(() -> isempty(MakieControlPlots._CALLBACK_PENDING))
+        @test !busy_seen[]
+        img = MakieControlPlots._hourglass_image()
+        @test size(img) == (32, 32)
         # Hiding a panel keeps the user buttons.
         menu = only(filter(b -> b isa Makie.Menu, _LAST_FIG[].content))
         menu.selection[] = 2

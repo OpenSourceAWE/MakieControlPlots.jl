@@ -6,7 +6,8 @@
 - The keyword `callbacks` of `plotx`: a vector of `(name, f)` tuples that adds a
   column of user buttons at the right side of the window; a click calls `f()`. A
   callback can call `plotx` again with the same `fig` name to show a different plot
-  in the same window. New example `examples/callbacks.jl`.
+  in the same window. An optional third element `slow=true` in the tuple shows an
+  hourglass mouse cursor while the callback runs. New example `examples/callbacks.jl`.
 
 ## v0.1.26 04-12-2026
 

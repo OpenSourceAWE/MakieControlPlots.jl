@@ -192,6 +192,97 @@ Y = X .^ 2
         MakieControlPlots.close("panels")
     end
 
+    @testset "plotx callbacks" begin
+        import MakieControlPlots: _LAST_FIG, _LAST_AXES, _LAST_BUILDER,
+                                  _check_callbacks, _extract_axes, _controls_width
+        import Makie: GridLayout
+
+        # Validation
+        @test _check_callbacks(nothing) === nothing
+        @test _check_callbacks([("a", () -> 1), ("b", () -> 2)]) === nothing
+        @test_throws ArgumentError _check_callbacks(("a", () -> 1))
+        @test_throws ArgumentError _check_callbacks([("a",)])
+        @test_throws ArgumentError _check_callbacks([("", () -> 1)])
+        @test_throws ArgumentError _check_callbacks([(:a, () -> 1)])
+        @test_throws ArgumentError _check_callbacks([("a", x -> x)])
+        @test_throws ArgumentError plotx(X, Y; callbacks=[("a", 1)])
+        @test _controls_width([("a", () -> 1)]) > _controls_width(nothing) == 0
+
+        # Without display, no callback is called.
+        called = Ref(0)
+        p = plotx(X, Y, 2 .* Y; callbacks=[("a", () -> called[] += 1)])
+        @test p isa PlotX
+        @test called[] == 0
+
+        user_btn(label) = only(filter(b -> b isa Makie.Button && b.label[] == label,
+                                      _LAST_FIG[].content))
+        function wait_until(cond)
+            for _ in 1:50
+                cond() && return true
+                sleep(0.1)
+            end
+            return cond()
+        end
+        ylabels() = [ax.ylabel[] for ax in _LAST_AXES[]]
+
+        # A click shows a different plot in the same window, with the buttons.
+        buttons = Any[]
+        show1() = plotx(X, Y, 2 .* Y; ylabels=["a", "b"], fig="callbacks",
+                        disp=true, callbacks=buttons)
+        show2() = plotx(X, Y, 3 .* Y; ylabels=["c", "d"], fig="callbacks",
+                        disp=true, callbacks=buttons)
+        append!(buttons, [("one", show1), ("two", show2),
+                          ("fail", () -> error("boom"))])
+        show1()
+        @test ylabels() == ["a", "b"]
+        # The buttons are in a column right of the plots, at the top; the
+        # window is wider by that column and the plots keep their size.
+        bb(b) = b.layoutobservables.computedbbox[]
+        ax_bb = bb(_LAST_AXES[][1])
+        @test all(bb(user_btn(l)).origin[1] > ax_bb.origin[1] + ax_bb.widths[1]
+                  for l in ("one", "two", "fail"))
+        @test bb(user_btn("one")).origin[2] > bb(user_btn("two")).origin[2]
+        w_with = Makie.widths(_LAST_FIG[].scene.viewport[])[1]
+        ax_w_with = ax_bb.widths[1]
+        ax_h_with = ax_bb.widths[2]
+        plotx(X, Y, 2 .* Y; ylabels=["a", "b"], fig="callbacks", disp=true)
+        @test isempty(filter(b -> b isa Makie.Button && b.label[] == "one",
+                             _LAST_FIG[].content))
+        w_without = Makie.widths(_LAST_FIG[].scene.viewport[])[1]
+        ax_bb = bb(_LAST_AXES[][1])
+        @test w_with - w_without == _controls_width(buttons)
+        @test abs(ax_w_with - ax_bb.widths[1]) <= 2
+        @test abs(ax_h_with - ax_bb.widths[2]) <= 2
+        show1()
+        user_btn("two").clicks[] += 1
+        @test wait_until(() -> ylabels() == ["c", "d"])
+        # The export builder (used by savefig) draws the new plot.
+        axs = _extract_axes(_LAST_BUILDER[](GridLayout(Figure()[1, 1])))
+        @test [ax.ylabel[] for ax in axs] == ["c", "d"]
+        user_btn("one").clicks[] += 1
+        @test wait_until(() -> ylabels() == ["a", "b"])
+        # A failing callback is logged; the window and its plot stay.
+        fig_before = _LAST_FIG[]
+        @test_logs (:error, r"boom|failed") match_mode=:any begin
+            user_btn("fail").clicks[] += 1
+            sleep(0.5)
+        end
+        @test _LAST_FIG[] === fig_before
+        @test ylabels() == ["a", "b"]
+        @test isempty(MakieControlPlots._CALLBACK_PENDING)
+        # Hiding a panel keeps the user buttons.
+        menu = only(filter(b -> b isa Makie.Menu, _LAST_FIG[].content))
+        menu.selection[] = 2
+        @test wait_until(() -> length(_LAST_AXES[]) == 1)
+        @test user_btn("two") isa Makie.Button
+        # savefig works after a swap.
+        mktempdir() do dir
+            path = savefig(joinpath(dir, "callbacks.png"))
+            @test isfile(path)
+        end
+        MakieControlPlots.close("callbacks")
+    end
+
     @testset "plotx twin y-axis needs two curves" begin
         import MakieControlPlots: _LAST_BUILDER, _extract_axes
         import Makie: GridLayout

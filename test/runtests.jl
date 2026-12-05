@@ -281,6 +281,7 @@ Y = X .^ 2
         push!(buttons, ("fast", () -> (busy_seen[] = "callbacks" in MakieControlPlots._BUSY_WINDOWS;
                                        show1())))
         show1()
+        @test !isnothing(MakieControlPlots._gl_screen(_LAST_FIG[]))
         user_btn("slow").clicks[] += 1
         @test wait_until(() -> busy_seen[] && isempty(MakieControlPlots._CALLBACK_PENDING))
         @test isempty(MakieControlPlots._BUSY_WINDOWS)

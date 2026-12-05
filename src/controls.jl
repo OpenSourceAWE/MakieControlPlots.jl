@@ -73,7 +73,7 @@ const _HOURGLASS_ART = [
     "#oooooooooooooo#",
     "################"]
 const _BUSY_CURSOR = Ref{Any}(nothing)
-# Names of the windows that show the busy cursor.
+# Names of the figures whose window shows the busy cursor.
 const _BUSY_WINDOWS = Set{String}()
 
 function _hourglass_image()
@@ -87,20 +87,23 @@ function _hourglass_image()
     return img
 end
 
-# The GLFW window of figure `fig_name`, or `nothing` without one (headless,
-# CairoMakie fallback, window closed).
-function _glfw_window(fig_name)
-    screen = get(_SCREENS, fig_name, nothing)
-    (screen isa GLMakie.Screen && isopen(screen)) || return nothing
-    return screen.glscreen
+# The open GLMakie screen showing figure `fig`, or `nothing` without one
+# (headless, CairoMakie fallback, window closed). Taken from the figure itself
+# rather than from `_SCREENS`: a figure displayed with `new_screen=false` has a
+# screen that is not registered there.
+function _gl_screen(fig)
+    screen = try
+        Makie.getscreen(fig.scene, GLMakie)
+    catch
+        nothing
+    end
+    return (screen isa GLMakie.Screen && isopen(screen)) ? screen : nothing
 end
 
-# Shows the hourglass cursor in window `fig_name` (`busy=true`) or the
-# default cursor again. Best effort: a failure must not break the callback.
-function _set_busy_cursor!(fig_name, busy::Bool)
-    busy ? push!(_BUSY_WINDOWS, fig_name) : delete!(_BUSY_WINDOWS, fig_name)
-    win = _glfw_window(fig_name)
-    isnothing(win) && return nothing
+# Shows the hourglass cursor in `screen` (`busy=true`) or the default cursor
+# again. Best effort: a failure must not break the callback.
+function _set_busy_cursor!(screen, busy::Bool)
+    (screen isa GLMakie.Screen && isopen(screen)) || return nothing
     GLFW = GLMakie.GLFW
     try
         if busy
@@ -108,9 +111,9 @@ function _set_busy_cursor!(fig_name, busy::Bool)
                 n = length(_HOURGLASS_ART)
                 _BUSY_CURSOR[] = GLFW.CreateCursor(_hourglass_image(), (n, n))
             end
-            GLFW.SetCursor(win, _BUSY_CURSOR[])
+            GLFW.SetCursor(screen.glscreen, _BUSY_CURSOR[])
         else
-            GLFW.SetCursor(win, nothing)
+            GLFW.SetCursor(screen.glscreen, nothing)
         end
     catch err
         @debug "could not set the mouse cursor" exception=err
@@ -118,17 +121,21 @@ function _set_busy_cursor!(fig_name, busy::Bool)
     return nothing
 end
 
-# Calls the callback `f` of button `name` in figure `fig_name`. A callback
-# usually redraws the figure whose button started it, which must not happen
-# inside one of the figure's own event callbacks, so it runs in a task. Errors
-# are logged and shown in the status text instead of killing the window. With
-# `slow=true` the window shows an hourglass cursor while `f` runs.
-function _run_callback(f, name, fig_name, flash_status!; slow=false)
+# Calls the callback `f` of button `name` in figure `fig`, named `fig_name`. A
+# callback usually redraws the figure whose button started it, which must not
+# happen inside one of the figure's own event callbacks, so it runs in a task.
+# Errors are logged and shown in the status text instead of killing the window.
+# With `slow=true` the window shows an hourglass cursor while `f` runs. The
+# screen is looked up before `f` runs: a redraw replaces `fig` but keeps its
+# window, so the cursor is reset in the same window it was set in.
+function _run_callback(f, name, fig, fig_name, flash_status!; slow=false)
     fig_name in _CALLBACK_PENDING && return nothing
     push!(_CALLBACK_PENDING, fig_name)
+    screen = slow ? _gl_screen(fig) : nothing
     @async try
-        if slow
-            _set_busy_cursor!(fig_name, true)
+        if !isnothing(screen)
+            push!(_BUSY_WINDOWS, fig_name)
+            _set_busy_cursor!(screen, true)
             # let the window system show the cursor before `f` may block
             yield()
         end
@@ -137,7 +144,10 @@ function _run_callback(f, name, fig_name, flash_status!; slow=false)
         @error "callback of button \"$name\" failed" exception=(err, catch_backtrace())
         flash_status!("button \"$name\" failed: " * sprint(showerror, err))
     finally
-        slow && _set_busy_cursor!(fig_name, false)
+        if !isnothing(screen)
+            _set_busy_cursor!(screen, false)
+            delete!(_BUSY_WINDOWS, fig_name)
+        end
         delete!(_CALLBACK_PENDING, fig_name)
     end
     return nothing
@@ -450,7 +460,7 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
             name, f = c
             slow = _callback_slow(c)
             b = mkbtn_at(user_btns[k, 1], name; width=btn_w)
-            on(_ -> _run_callback(f, name, fig_name, flash_status!; slow), b.clicks)
+            on(_ -> _run_callback(f, name, fig, fig_name, flash_status!; slow), b.clicks)
         end
         rowgap!(user_btns, 4)
         colgap!(fig.layout, 1, _CALLBACK_COL_GAP)

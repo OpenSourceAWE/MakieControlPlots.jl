@@ -68,7 +68,7 @@ function plot_polars(polars::NamedTuple...; title="", xlabel=L"\alpha \; [^\circ
     end
     polar_vec = Any[polars...]  # concrete element types, JLD2 cannot load a UnionAll eltype
     ylims = (cl_lims, cd_lims, cm_lims)
-    plotx_struct = PlotX(polar_vec, nothing, nothing, xlabel, ylabels, string(title),
+    plotx_struct = PlotX(polar_vec, nothing, nothing, xlabel, ylabels, title,
                          labelsize, nothing, xlims, ylims, note, false, fig, 6,
                          labelsize, legend_position, legendsize, titlesize, :identity,
                          grid, "", nothing, nothing, nothing, nothing, nothing, nothing)

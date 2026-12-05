@@ -1,6 +1,6 @@
 # Compare CFD polars of the NACA0012 (Re = 5e6, k-ω SST) with the measurements of
 # Ladson (NASA TM-4074, 1988, Re = 6e6, transition tripped with 80 grit).
-using MakieControlPlots
+using MakieControlPlots, LaTeXStrings
 
 ladson = (alpha=[-4.04, -2.14, -0.05, 2.05, 4.04, 6.09, 8.30, 10.12, 11.13, 12.12,
                  13.08, 14.22, 15.26, 16.30, 17.13, 18.02, 19.08],
@@ -22,7 +22,7 @@ friction = (alpha=α, cd=[0.0065, 0.00565, 0.00513, 0.00457, 0.00372, 0.00283],
             label="CFD, friction", converged)
 
 p = plot_polars(ladson, cfd, pressure, friction;
-                title="NACA0012: CFD (Re = 5e6) vs. Ladson (Re = 6e6, tripped)",
+                title=L"NACA0012: CFD ($\mathrm{Re} = 5 \times 10^6$) vs. Ladson ($\mathrm{Re} = 6 \times 10^6$, tripped)",
                 xlims=(-5, 21), cl_lims=(-0.5, 1.8), cd_lims=(0, 0.1),
                 note="Open markers: not converged. Points above Cd = 0.1 are outside the axis.",
                 fig="polars")

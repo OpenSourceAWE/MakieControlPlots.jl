@@ -118,7 +118,7 @@ mutable struct PlotX
     labels
     xlabel
     ylabels
-    title::String
+    title     # a String, a LaTeXString or a Makie rich text
     ysize::Int
     yzoom
     xlims

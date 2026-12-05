@@ -371,6 +371,17 @@ Y = X .^ 2
             @test p2.type == 6
             @test p2.X == p.X
         end
+        # a LaTeX title survives the save/load round-trip
+        tex = L"CFD ($\mathrm{Re} = 5 \times 10^6$)"
+        p = plot_polars(cfd; title=tex)
+        @test p.title isa MakieControlPlots.LaTeXString
+        mktempdir() do dir
+            file = joinpath(dir, "p.jld2")
+            MakieControlPlots.save(file, p)
+            p2 = MakieControlPlots.load(file)
+            @test p2.title isa MakieControlPlots.LaTeXString
+            @test p2.title == tex
+        end
         # One panel per coefficient that is present
         plot_polars(cfd; disp=true, fig="polars")
         @test length(_extract_axes(_LAST_BUILDER[](GridLayout(Figure()[1, 1])))) == 3

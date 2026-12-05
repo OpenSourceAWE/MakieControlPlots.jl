@@ -68,17 +68,21 @@ end
 # must be multiplied by `n` to fully close the gap. `panels` is passed on to
 # `_add_controls!` so the probe's control row has the same "Panels" menu as
 # the displayed one: a wide menu can push the status text onto a second row,
-# which takes height from the plots.
-function _predict_row1_deficit(builder, target_h, window_w, n; panels=nothing)
+# which takes height from the plots. `callbacks` is passed on so the probe has
+# the same column of user buttons right of the plots.
+function _predict_row1_deficit(builder, target_h, window_w, n; panels=nothing,
+                               callbacks=nothing)
     prev_backend = Makie.current_backend()
     CairoMakie.activate!()
     deficit = try
-        fig_probe = Figure(; size=(window_w, target_h + _CONTROLS_HEIGHT))
+        fig_probe = Figure(; size=(window_w + _controls_width(callbacks),
+                                    target_h + _CONTROLS_HEIGHT))
         plot_grid = GridLayout(fig_probe[1, 1])
         artifacts = builder(plot_grid)
         axes_list = _extract_axes(artifacts)
         _add_controls!(fig_probe, axes_list, builder, "__legend_probe__";
-                       figsize=(window_w, target_h), panels)
+                       fig_width=window_w + _controls_width(callbacks),
+                       figsize=(window_w, target_h), panels, callbacks)
         # The builder reports each channel's own axislegend (`nothing` for a
         # channel that got none), so a legend is paired with the axis that
         # owns it by construction. Recovering that pairing geometrically —
@@ -237,7 +241,8 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
                legend_position=:auto, output_folder="output", yzoom=1.0,
                disp=false, new_screen=true, legendsize=16, titlesize=18,
                xscale::Symbol=:identity, grid=true, xticks=nothing, rowgap=18,
-               linestyle=nothing, color=nothing, yerr=nothing)
+               linestyle=nothing, color=nothing, yerr=nothing, callbacks=nothing)
+    _check_callbacks(callbacks)
     X, Y = _nan(X), _nan(Y)
     ylsize = isnothing(ysize) ? labelsize : ysize
     xlsize = isnothing(xsize) ? labelsize : xsize
@@ -458,21 +463,23 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
         show_plot! = function(window=nothing)
             if !isnothing(window)
                 res = _show_interactive(builder;
-                                        figsize=(window[1], window[2] - _CONTROLS_HEIGHT),
-                                        fig_name=fig, output_folder, new_screen, panels)
+                                        figsize=(window[1] - _controls_width(callbacks),
+                                                 window[2] - _CONTROLS_HEIGHT),
+                                        fig_name=fig, output_folder, new_screen, panels,
+                                        callbacks)
             elseif any(>(0), needed_hs[visible])
                 deficit = _predict_row1_deficit(builder, size_px[2], size_px[1],
-                                                count(visible); panels)
+                                                count(visible); panels, callbacks)
                 display_px = (size_px[1], size_px[2] + deficit)
                 res = _show_interactive(builder; figsize=display_px, fig_name=fig,
-                                        output_folder, new_screen, panels)
+                                        output_folder, new_screen, panels, callbacks)
                 # Exports have no competing controls row (see _export_figure), so
                 # they never suffer this squeeze — keep them at the precise
                 # content size rather than inheriting the padded window size.
                 _LAST_FIGSIZE[] = size_px
             else
                 res = _show_interactive(builder; figsize=size_px, fig_name=fig,
-                                        output_folder, new_screen, panels)
+                                        output_folder, new_screen, panels, callbacks)
             end
             return res
         end

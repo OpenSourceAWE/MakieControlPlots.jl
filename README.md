@@ -25,6 +25,8 @@ This package provides the following features:
 - an oscilloscope-like plot with multiple channels can be created
   with the `plotx()` function; its "Panels" drop-down menu shows or
   hides any of the channels
+- `plotx()` can add your own buttons at the right side of the window, e.g. to switch
+  between plots (keyword `callbacks`)
 - `plot()` and `plotx()` accept `DateTime` values for the x axis and `nothing`
   values (shown as gaps) in the data
 - an XY plot can be created with the `plotxy()` function
@@ -141,7 +143,7 @@ plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
       legend_position=:auto, output_folder="output", yzoom=1.0,
       disp=false, new_screen=true, legendsize=16, titlesize=18,
       xscale=:identity, grid=true, xticks=nothing, rowgap=18,
-      linestyle=nothing, color=nothing, yerr=nothing)
+      linestyle=nothing, color=nothing, yerr=nothing, callbacks=nothing)
 ```
 
 The optional parameter `ysize` can be used to change the size of the y-axis
@@ -182,6 +184,41 @@ convention as `linestyle`: a single color for the whole channel, or a vector
 giving one color per curve — a `nothing` curve entry (or a channel left out
 of the vector) keeps that curve on the default cycle, so only the curves that
 need an explicit color have to name one.
+
+### Buttons with callbacks
+
+`plotx` accepts the optional keyword `callbacks`: a vector of `(name, f)`
+tuples. Each tuple adds a button labeled `name` to a column at the right side
+of the window, next to the top of the plots. The window is wider by that
+column, so the plots keep their size. A click calls `f()`, a function without
+arguments. An optional third element `slow` (default `false`), as in
+`(name, f, true)`, shows an hourglass mouse cursor while `f` runs; use it for
+callbacks that take a noticeable time.
+To show a different plot in the same window, `f` calls `plotx` again with the
+same `fig` name, `disp=true` and the same `callbacks`:
+
+```julia
+using MakieControlPlots
+
+t = 0:0.02:10
+n = length(t)
+show1() = plotx(t, sin.(t), cos.(t); ylabels=["sin", "cos"],
+                fig="callbacks", disp=true, callbacks=buttons)
+show2() = plotx(t, rand(n), rand(n); ylabels=["rand 1", "rand 2"],
+                fig="callbacks", disp=true, callbacks=buttons)
+buttons = [("sin, cos", show1), ("rand, rand", show2)]
+show1()
+```
+
+See `examples/callbacks.jl` for an example with three buttons.
+Callbacks run in a separate task; clicks on the buttons of a window are
+ignored while one of its callbacks is still running, and an error in a callback
+is logged and shown in the status text. The buttons are not part of PNG/PDF
+exports. Limitations: the window gets the default size of the new plot (a
+window size set by the user is not kept); `new_screen` must be `true` (the
+default) to reuse the window; callbacks are not saved with `save`, so a
+loaded plot is shown without them. `callbacks` has no equivalent in
+ControlPlots.jl.
 
 ### n x m plot
 
@@ -242,7 +279,7 @@ plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
       legend_position=:auto, output_folder="output", yzoom=1.0,
       disp=false, new_screen=true, legendsize=16, titlesize=18,
       xscale=:identity, grid=true, xticks=nothing, rowgap=18,
-      linestyle=nothing, color=nothing, yerr=nothing)
+      linestyle=nothing, color=nothing, yerr=nothing, callbacks=nothing)
 ```
 
 ### Gaps in the data

@@ -5,10 +5,162 @@ const _LAST_FIG = Ref{Any}(nothing)
 const _LAST_SCREEN = Ref{Any}(nothing)
 const _SCREENS = Dict{String, Any}()
 const _CONTROLS_HEIGHT = 40
+# Gap between the plots and the column of user buttons of `callbacks`.
+const _CALLBACK_COL_GAP = 12
 const _DEFAULT_PLOTSIZE = (640, 480)
 const _GL_UNAVAILABLE = Ref(false)
+# Figure names whose user callback is still running; clicks on their user
+# buttons are ignored until it is done. Keyed by name rather than per figure,
+# because a callback usually replaces the figure whose button started it.
+const _CALLBACK_PENDING = Set{String}()
+# The status text handler (`flash_status!` of `_add_controls!`) of the figure
+# currently shown under each figure name. A callback that fails after its
+# window was redrawn -- by the callback itself, or by hiding a panel while it
+# ran -- reports through this, since the figure whose button started it is no
+# longer shown.
+const _STATUS_HANDLERS = Dict{String, Any}()
 
 using Printf: @sprintf
+
+_has_callbacks(callbacks) = !isnothing(callbacks) && !isempty(callbacks)
+
+# Width of the user buttons of `callbacks`: all the same, wide enough for the
+# longest label at the standard button font size (12 px).
+_callback_btn_width(callbacks) =
+    clamp(round(Int, maximum(c -> length(c[1]), callbacks) * 0.6 * 12) + 16, 60, 220)
+
+# Extra window width for the column of user buttons right of the plots (0
+# without `callbacks`), so that the plots keep their size.
+_controls_width(callbacks=nothing) =
+    _has_callbacks(callbacks) ? _callback_btn_width(callbacks) + _CALLBACK_COL_GAP : 0
+
+# `callbacks` is `nothing` or a vector of `(name, f)` or `(name, f, slow)`
+# tuples: `name` is the label of a button, `f` a function without arguments
+# called on a click. With `slow=true` (default `false`) the mouse cursor is an
+# hourglass while `f` runs.
+function _check_callbacks(callbacks)
+    isnothing(callbacks) && return nothing
+    callbacks isa AbstractVector ||
+        throw(ArgumentError("callbacks must be a vector of (name, function) or (name, function, slow) tuples"))
+    for c in callbacks
+        (c isa Tuple && length(c) in (2, 3)) ||
+            throw(ArgumentError("each entry of callbacks must be a (name, function) or (name, function, slow) tuple, got $(repr(c))"))
+        name, f = c
+        (name isa AbstractString && !isempty(name)) ||
+            throw(ArgumentError("the name of a callback must be a non-empty string, got $(repr(name))"))
+        applicable(f) ||
+            throw(ArgumentError("the callback of button \"$name\" must be callable without arguments"))
+        (length(c) == 2 || c[3] isa Bool) ||
+            throw(ArgumentError("the third element (slow) of callback \"$name\" must be a Bool, got $(repr(c[3]))"))
+    end
+    return nothing
+end
+
+_callback_slow(c) = length(c) == 3 ? c[3]::Bool : false
+
+# An hourglass for the mouse cursor while a slow callback runs: GLFW has no
+# standard "busy" cursor shape. `#` is black, `o` white, `s` sand, ` ` clear;
+# each character is drawn as 2x2 pixels.
+const _HOURGLASS_ART = [
+    "################",
+    "#oooooooooooooo#",
+    "################",
+    " #ssssssssssss# ",
+    "  #ssssssssss#  ",
+    "   #ssssssss#   ",
+    "    #ssssss#    ",
+    "     #ssss#     ",
+    "     #osso#     ",
+    "    #oossoo#    ",
+    "   #oossssoo#   ",
+    "  #oossssssoo#  ",
+    " #ssssssssssss# ",
+    "################",
+    "#oooooooooooooo#",
+    "################"]
+const _BUSY_CURSOR = Ref{Any}(nothing)
+# Names of the figures whose window shows the busy cursor.
+const _BUSY_WINDOWS = Set{String}()
+
+function _hourglass_image()
+    colors = Dict(' ' => (0x00, 0x00, 0x00, 0x00), '#' => (0x00, 0x00, 0x00, 0xff),
+                  'o' => (0xff, 0xff, 0xff, 0xff), 's' => (0xd9, 0xa4, 0x41, 0xff))
+    n = length(_HOURGLASS_ART)
+    img = Matrix{NTuple{4, UInt8}}(undef, 2n, 2n)
+    for (r, row) in enumerate(_HOURGLASS_ART), (c, ch) in enumerate(row)
+        img[2r-1:2r, 2c-1:2c] .= Ref(colors[ch])
+    end
+    return img
+end
+
+# The open GLMakie screen showing figure `fig`, or `nothing` without one
+# (headless, CairoMakie fallback, window closed). Taken from the figure itself
+# rather than from `_SCREENS`: a figure displayed with `new_screen=false` has a
+# screen that is not registered there.
+function _gl_screen(fig)
+    screen = try
+        Makie.getscreen(fig.scene, GLMakie)
+    catch
+        nothing
+    end
+    return (screen isa GLMakie.Screen && isopen(screen)) ? screen : nothing
+end
+
+# Shows the hourglass cursor in `screen` (`busy=true`) or the default cursor
+# again. Best effort: a failure must not break the callback.
+function _set_busy_cursor!(screen, busy::Bool)
+    (screen isa GLMakie.Screen && isopen(screen)) || return nothing
+    GLFW = GLMakie.GLFW
+    try
+        if busy
+            if isnothing(_BUSY_CURSOR[])
+                n = length(_HOURGLASS_ART)
+                _BUSY_CURSOR[] = GLFW.CreateCursor(_hourglass_image(), (n, n))
+            end
+            GLFW.SetCursor(screen.glscreen, _BUSY_CURSOR[])
+        else
+            GLFW.SetCursor(screen.glscreen, nothing)
+        end
+    catch err
+        @debug "could not set the mouse cursor" exception=err
+    end
+    return nothing
+end
+
+# Calls the callback `f` of button `name` in figure `fig`, named `fig_name`. A
+# callback usually redraws the figure whose button started it, which must not
+# happen inside one of the figure's own event callbacks, so it runs in a task.
+# Errors are logged and shown in the status text of the figure shown at that
+# time (`flash_status!` is the originating figure's, used only if no figure is
+# registered under `fig_name`) instead of killing the window.
+# With `slow=true` the window shows an hourglass cursor while `f` runs. The
+# screen is looked up before `f` runs: a redraw replaces `fig` but keeps its
+# window, so the cursor is reset in the same window it was set in.
+function _run_callback(f, name, fig, fig_name, flash_status!; slow=false)
+    fig_name in _CALLBACK_PENDING && return nothing
+    push!(_CALLBACK_PENDING, fig_name)
+    screen = slow ? _gl_screen(fig) : nothing
+    @async try
+        if !isnothing(screen)
+            push!(_BUSY_WINDOWS, fig_name)
+            _set_busy_cursor!(screen, true)
+            # let the window system show the cursor before `f` may block
+            yield()
+        end
+        f()
+    catch err
+        @error "callback of button \"$name\" failed" exception=(err, catch_backtrace())
+        report! = get(_STATUS_HANDLERS, fig_name, flash_status!)
+        report!("button \"$name\" failed: " * sprint(showerror, err))
+    finally
+        if !isnothing(screen)
+            _set_busy_cursor!(screen, false)
+            delete!(_BUSY_WINDOWS, fig_name)
+        end
+        delete!(_CALLBACK_PENDING, fig_name)
+    end
+    return nothing
+end
 
 function _interp_line_y(p, x::Real)
     local raw
@@ -229,28 +381,37 @@ end
 function _add_controls!(fig::Figure, axes_list::AbstractVector,
                         builder, fig_name::String; output_folder="output",
                         fig_width=640, figsize=_DEFAULT_PLOTSIZE,
-                        panels=nothing)
+                        panels=nothing, callbacks=nothing)
     inactive_color = RGBAf(0.88, 0.88, 0.88, 1.0)
     active_color   = RGBAf(0.55, 0.78, 1.0, 1.0)
     btn_fontsize = 12
     info_fontsize = 13
     btn_labels = ["⌂ Home", "⌕ Zoom", "⇆ Pan", "↓ PNG", "↓ PDF", "⌖ Value"]
-    grid = GridLayout(fig[2, 1]; tellwidth=false, tellheight=true)
+    # With `callbacks` the figure has a second column (the user buttons right
+    # of the plots); the control row spans both.
+    grid = GridLayout(fig[2, _has_callbacks(callbacks) ? (1:2) : 1];
+                      tellwidth=false, tellheight=true)
     btns = GridLayout(grid[1, 1]; tellwidth=true)
     sum_len = sum(length, btn_labels)
     btn_overhead = 6 * 12 + 5 * 4 + 16 + _panel_menu_width(panels)
+    # Width available to the control row's contents: the window width without
+    # the column of user buttons. The font size and the wrapping of the status
+    # text are decided on it, so adding buttons (which widens the window by
+    # that column) does not change them, and with them the height of the plots.
+    plot_w = w -> (w <= 1 ? fig_width : w) - _controls_width(callbacks)
     fit_btn_fs = function(w)
-        avail = (w <= 1 ? fig_width : w) - 8
+        avail = plot_w(w) - 8
         raw = (avail - btn_overhead) / (sum_len * 0.6)
         return clamp(2.0 * floor(raw / 2), 6.0, Float64(btn_fontsize))
     end
     btn_fs = lift(area -> fit_btn_fs(Makie.widths(area)[1]),
                   events(fig).window_area)
-    mkbtn = function(col, lbl, is_active)
-        return Button(btns[1, col]; label=lbl, fontsize=btn_fs,
+    mkbtn_at = function(pos, lbl, is_active=false; kw...)
+        return Button(pos; label=lbl, fontsize=btn_fs,
                       height=26, padding=(6, 6, 3, 3),
-                      buttoncolor=is_active ? active_color : inactive_color)
+                      buttoncolor=is_active ? active_color : inactive_color, kw...)
     end
+    mkbtn = (col, lbl, is_active) -> mkbtn_at(btns[1, col], lbl, is_active)
     home_btn  = mkbtn(1, btn_labels[1], false)
     zoom_btn  = mkbtn(2, btn_labels[2], true)
     pan_btn   = mkbtn(3, btn_labels[3], false)
@@ -272,8 +433,7 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
     cursor_sample = "x=-1.2346e+05  y=-1.2346e+05"
     need_px = btns_px + 8 + text_px(cursor_sample, info_fontsize) + 12
     fits_right = lift(events(fig).window_area) do area
-        w = Makie.widths(area)[1]
-        need_px <= (w <= 1 ? fig_width : w)
+        need_px <= plot_w(Makie.widths(area)[1])
     end
     Label(grid[1, 2], info; halign=:right, tellwidth=false,
           fontsize=info_fontsize, visible=fits_right)
@@ -301,6 +461,22 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
             status[] = ""
             GridLayoutBase.colsize!(grid, 1, Makie.Auto())
         end
+    end
+
+    # User buttons of `callbacks`: a column right of the plots, at the top.
+    # The window is wider by `_controls_width(callbacks)`, so the plots keep
+    # their size and the control row keeps its width calculations.
+    if _has_callbacks(callbacks)
+        user_btns = GridLayout(fig[1, 2]; valign=:top, tellheight=false)
+        btn_w = _callback_btn_width(callbacks)
+        for (k, c) in enumerate(callbacks)
+            name, f = c
+            slow = _callback_slow(c)
+            b = mkbtn_at(user_btns[k, 1], name; width=btn_w)
+            on(_ -> _run_callback(f, name, fig, fig_name, flash_status!; slow), b.clicks)
+        end
+        rowgap!(user_btns, 4)
+        colgap!(fig.layout, 1, _CALLBACK_COL_GAP)
     end
 
     for ax in axes_list
@@ -534,7 +710,7 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
                               axes_list; figsize)
         flash_status!("saved $path")
     end
-    return nothing
+    return flash_status!
 end
 
 # Width of the "Panels" drop-down menu in the control row (0 without one).
@@ -629,8 +805,10 @@ function close(fig_name::String)
             end
         end
         empty!(_SCREENS)
+        empty!(_STATUS_HANDLERS)
         return nothing
     end
+    delete!(_STATUS_HANDLERS, fig_name)
     screen = get(_SCREENS, fig_name, nothing)
     if screen === nothing
         @warn "Figure \"$fig_name\" not found. Open figures: $(collect(keys(_SCREENS)))"
@@ -675,14 +853,17 @@ end
 
 function _show_interactive(builder; figsize=_DEFAULT_PLOTSIZE,
                            fig_name::String="", output_folder="output",
-                           new_screen=true, panels=nothing)
-    window_size = (figsize[1], figsize[2] + _CONTROLS_HEIGHT)
+                           new_screen=true, panels=nothing, callbacks=nothing)
+    window_size = (figsize[1] + _controls_width(callbacks), figsize[2] + _CONTROLS_HEIGHT)
     fig = Figure(; size=window_size)
     plot_grid = GridLayout(fig[1, 1])
     artifacts = builder(plot_grid)
     axes_list = _extract_axes(artifacts)
-    _add_controls!(fig, axes_list, builder, fig_name; output_folder,
-                   fig_width=window_size[1], figsize, panels)
+    # Registered here, not in `_add_controls!`, which the plotx legend probe
+    # also calls for a figure that is never shown.
+    _STATUS_HANDLERS[fig_name] =
+        _add_controls!(fig, axes_list, builder, fig_name; output_folder,
+                       fig_width=window_size[1], figsize, panels, callbacks)
     _LAST_BUILDER[] = builder
     _LAST_FIGSIZE[] = figsize
     _LAST_AXES[] = axes_list

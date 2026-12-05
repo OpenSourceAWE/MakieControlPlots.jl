@@ -42,6 +42,13 @@ Each interactive figure has a control row with:
 - **Save PNG** — writes a PNG of the figure (buttons not shown)
 - **Save PDF** — writes a PDF of the figure (buttons not shown)
 
+`plotx` additionally accepts the optional keyword `callbacks`, a vector of
+`(name, f)` or `(name, f, slow)` tuples: one user button per entry in a column
+right of the plots, a click calls `f()` in a separate task; with `slow=true`
+the mouse cursor is an hourglass meanwhile. Like the control row, these
+buttons are not part of PNG/PDF exports, and callbacks are not stored in
+`PlotX`.
+
 ## Export invariants
 
 The PDF/PNG file must contain only the data axes — no Pan/Zoom/Home/Save

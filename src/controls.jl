@@ -218,15 +218,26 @@ function _set_interaction_active!(ax::Axis, name::Symbol, active::Bool)
     return nothing
 end
 
+# Copy `str` to the system clipboard and return whether that worked. On a
+# Wayland session `wl-copy` is used if it is installed: Julia's `clipboard`
+# would prefer `xclip`/`xsel`, which only reach the XWayland clipboard. In all
+# other cases (X11, macOS, Windows, or Wayland without `wl-copy`) Julia's own
+# `clipboard` picks the right tool.
 function _copy_clipboard(str::String)
     try
-        open(`wl-copy`, "w") do io
-            print(io, str)
+        if Sys.islinux() && haskey(ENV, "WAYLAND_DISPLAY") &&
+           Sys.which("wl-copy") !== nothing
+            open(`wl-copy`, "w") do io
+                print(io, str)
+            end
+        else
+            InteractiveUtils.clipboard(str)
         end
+        return true
     catch err
-        @warn "could not copy to clipboard via wl-copy" err
+        @warn "could not copy to the clipboard" err
+        return false
     end
-    return nothing
 end
 
 function _ensure_folder(folder)
@@ -665,8 +676,8 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
         coords = "[" *
             join((fmt_pt(ax, p) for (ax, p) in zip(pt_axes, pts)), ", ") *
             "]"
-        _copy_clipboard(coords)
-        flash_status!("copied $coords")
+        flash_status!(_copy_clipboard(coords) ? "copied $coords" :
+                                                "copy failed: $coords")
     end
 
     if !isnothing(panel_menu)

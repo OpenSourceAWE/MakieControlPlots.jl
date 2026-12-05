@@ -441,6 +441,13 @@ Y = X .^ 2
         end
     end
 
+    @testset "clipboard copy reports whether it worked" begin
+        import MakieControlPlots: _copy_clipboard
+        # CI may have no clipboard tool: then the copy must fail with a
+        # warning instead of an error, and the caller must be told.
+        @test _copy_clipboard("[(0.5, 0.25)]") isa Bool
+    end
+
     @testset "export preserves zoom" begin
         import CairoMakie, Makie
         import Makie: GridLayout, FileIO

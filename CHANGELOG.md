@@ -9,6 +9,11 @@
   in the same window. An optional third element `slow=true` in the tuple shows an
   hourglass mouse cursor while the callback runs. New example `examples/callbacks.jl`.
 
+### Fixed
+- Copying values to the clipboard in the value mode works on X11, macOS and Windows,
+  and on Wayland without `wl-clipboard`; before, only `wl-copy` was used. The
+  status line shows "copy failed" instead of "copied" if no clipboard tool works.
+
 ## v0.1.26 04-12-2026
 
 ### Added

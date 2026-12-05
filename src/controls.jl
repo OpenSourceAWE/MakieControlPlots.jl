@@ -9,6 +9,26 @@ const _CONTROLS_HEIGHT = 40
 const _CALLBACK_COL_GAP = 12
 const _DEFAULT_PLOTSIZE = (640, 480)
 const _GL_UNAVAILABLE = Ref(false)
+
+# Run `f()` with CairoMakie as the active backend, then restore the backend
+# that was active before. GLMakie is not restored once it is known to be
+# unusable (`_GL_UNAVAILABLE`), so the headless CairoMakie fallback survives
+# exports and layout probes; a backend chosen by the user (e.g. WGLMakie)
+# is restored as is.
+function _with_cairo(f)
+    prev = Makie.current_backend()
+    prev === CairoMakie && return f()
+    CairoMakie.activate!()
+    try
+        return f()
+    finally
+        if prev === GLMakie
+            _GL_UNAVAILABLE[] || GLMakie.activate!()
+        elseif prev isa Module
+            prev.activate!()
+        end
+    end
+end
 # Figure names whose user callback is still running; clicks on their user
 # buttons are ignored until it is done. Keyed by name rather than per figure,
 # because a callback usually replaces the figure whose button started it.
@@ -771,15 +791,12 @@ function _export_figure(filename::String, builder, source_axes=nothing;
     if source_axes !== nothing
         _copy_limits!(_extract_axes(artifacts), source_axes)
     end
-    CairoMakie.activate!()
-    try
+    _with_cairo() do
         if endswith(lowercase(filename), ".png")
             Makie.save(filename, fig; px_per_unit=1)
         else
             Makie.save(filename, fig)
         end
-    finally
-        GLMakie.activate!()
     end
     return filename
 end

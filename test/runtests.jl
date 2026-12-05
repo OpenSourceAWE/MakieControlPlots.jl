@@ -1,5 +1,8 @@
+# When included from the package's main project (e.g. in a REPL started with
+# `julia --project`), switch to the test project. Under `Pkg.test()` the active
+# project is Pkg's temporary test sandbox, which must be left alone.
 using Pkg
-if dirname(Pkg.project().path) != @__DIR__
+if dirname(Pkg.project().path) == dirname(@__DIR__)
     Pkg.activate(@__DIR__)
 end
 
@@ -15,7 +18,7 @@ Base.display(::Figure) = nothing
 X = collect(0.0:0.1:1.0)
 Y = X .^ 2
 
-@testset "MakieControlPlots" begin
+ts = @testset "MakieControlPlots" begin
     @testset "no plot of the precompile workload is left over" begin
         # In a new process, because this process may have displayed plots already
         code = "using MakieControlPlots; exit(MakieControlPlots._LAST_BUILDER[] === nothing ? 0 : 1)"
@@ -801,3 +804,4 @@ Y = X .^ 2
         end
     end
 end
+nothing

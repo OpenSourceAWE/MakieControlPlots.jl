@@ -21,6 +21,8 @@ This package provides the following features:
 
 - simple plots can be created with the `plot()` function
 - the plots are interactive: buttons for pan and zoom, home and save are provided
+- a value mode shows the values of the curves under the mouse and copies them
+  to the clipboard
 - plots can be saved in PNG or PDF format from the GUI
 - an oscilloscope-like plot with multiple channels can be created
   with the `plotx()` function; its "Panels" drop-down menu shows or
@@ -71,6 +73,16 @@ A plot window like this should pop up:
 The package `LaTeXStrings` is only required if you want to use LaTeX for any of
 your labels like in the example above. You need to prefix LaTeX strings with the
 letter `L`.
+
+**Value mode:** click the button "⌖ Value" to switch the value mode on or off.
+While it is on, a dotted crosshair follows the mouse, and each curve of the
+panel under the mouse shows a red dot with its value at the x position of the
+mouse (interpolated between the data points). A click (without dragging) copies
+these values to the clipboard as a vector of points, e.g. `[(1.5, 0.997495)]`, and
+the status text at the right of the control row shows `copied [...]`, or
+`copy failed: [...]` if nothing could be copied. On Linux this needs a clipboard
+tool: `wl-clipboard` on Wayland, `xclip` or `xsel` on X11. With a time axis, the
+x values are copied as clock times.
 
 You can now close the plot window.
 You can re-display the plot by typing:

@@ -398,6 +398,21 @@ Y = X .^ 2
         line = only(filter(p -> p isa Makie.Lines, axs[1].scene.plots))
         @test line.label[] isa LaTeXString
         @test line.label[] == L"C_l^{exp}"
+        # A scatter-only polar with a convergence mask: filled markers for the
+        # converged points, open (white) markers for the others
+        ok = X .< 0.9
+        plot_polars((alpha=X, cl=Y, scatter=true, converged=ok, label="CFD");
+                    disp=true, fig="polars")
+        axs = _extract_axes(_LAST_BUILDER[](GridLayout(Figure()[1, 1])))
+        sc = filter(p -> p isa Makie.Scatter, axs[1].scene.plots)
+        @test length(sc) == 2
+        # (an unlabelled plot has no :label attribute, so tell them apart by colour)
+        white(p) = Makie.to_color(p.color[]) == Makie.to_color(:white)
+        hollow = only(filter(white, sc))
+        filled = only(filter(!white, sc))
+        @test filled.label[] == "CFD"
+        @test length(filled[1][]) == count(ok)
+        @test length(hollow[1][]) == count(.!ok)
         @test_throws ErrorException plot_polars((alpha=X,))
         @test_throws ErrorException plot_polars((cl=Y,))
     end

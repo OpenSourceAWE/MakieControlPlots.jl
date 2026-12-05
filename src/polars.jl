@@ -133,18 +133,28 @@ function _draw_polar!(ax, p, y, color, marker)
     alpha = p.alpha
     label = get(p, :label, nothing)
     if get(p, :scatter, false)
-        scatter!(ax, alpha, y; color, marker, markersize=9, label)
+        if haskey(p, :converged)
+            _draw_converged!(ax, alpha, y, Bool.(p.converged), color, marker; label)
+        else
+            scatter!(ax, alpha, y; color, marker, markersize=9, label)
+        end
         return
     end
     lines!(ax, alpha, y; color, linewidth=LINE_WIDTH,
            linestyle=get(p, :linestyle, nothing), label)
     if haskey(p, :converged)
-        ok = Bool.(p.converged)
-        scatter!(ax, alpha[ok], y[ok]; color, marker, markersize=9)
-        any(.!ok) && scatter!(ax, alpha[.!ok], y[.!ok]; color=:white, marker,
-                              markersize=9, strokecolor=color, strokewidth=1.5)
+        _draw_converged!(ax, alpha, y, Bool.(p.converged), color, marker)
     elseif get(p, :markers, false)
         scatter!(ax, alpha, y; color, marker, markersize=9)
     end
+    return
+end
+
+# Filled markers for the converged points, open markers for the others. The
+# label, if any, goes on the filled markers, so the legend shows a filled marker.
+function _draw_converged!(ax, alpha, y, ok, color, marker; label=nothing)
+    scatter!(ax, alpha[ok], y[ok]; color, marker, markersize=9, label)
+    any(.!ok) && scatter!(ax, alpha[.!ok], y[.!ok]; color=:white, marker,
+                          markersize=9, strokecolor=color, strokewidth=1.5)
     return
 end

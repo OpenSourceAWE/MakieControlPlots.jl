@@ -394,6 +394,10 @@ Y = X .^ 2
                     ylabels=[L"c_l", "b", "c"])
         axs = _extract_axes(_LAST_BUILDER[](GridLayout(Figure()[1, 1])))
         @test axs[1].ylabel[] isa LaTeXString
+        # ... and so does the legend label of the polar's line
+        line = only(filter(p -> p isa Makie.Lines, axs[1].scene.plots))
+        @test line.label[] isa LaTeXString
+        @test line.label[] == L"C_l^{exp}"
         @test_throws ErrorException plot_polars((alpha=X,))
         @test_throws ErrorException plot_polars((cl=Y,))
     end

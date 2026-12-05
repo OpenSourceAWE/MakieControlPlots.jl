@@ -385,8 +385,13 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
     btns = GridLayout(grid[1, 1]; tellwidth=true)
     sum_len = sum(length, btn_labels)
     btn_overhead = 6 * 12 + 5 * 4 + 16 + _panel_menu_width(panels)
+    # Width available to the control row's contents: the window width without
+    # the column of user buttons. The font size and the wrapping of the status
+    # text are decided on it, so adding buttons (which widens the window by
+    # that column) does not change them, and with them the height of the plots.
+    plot_w = w -> (w <= 1 ? fig_width : w) - _controls_width(callbacks)
     fit_btn_fs = function(w)
-        avail = (w <= 1 ? fig_width : w) - 8
+        avail = plot_w(w) - 8
         raw = (avail - btn_overhead) / (sum_len * 0.6)
         return clamp(2.0 * floor(raw / 2), 6.0, Float64(btn_fontsize))
     end
@@ -419,8 +424,7 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
     cursor_sample = "x=-1.2346e+05  y=-1.2346e+05"
     need_px = btns_px + 8 + text_px(cursor_sample, info_fontsize) + 12
     fits_right = lift(events(fig).window_area) do area
-        w = Makie.widths(area)[1]
-        need_px <= (w <= 1 ? fig_width : w)
+        need_px <= plot_w(Makie.widths(area)[1])
     end
     Label(grid[1, 2], info; halign=:right, tellwidth=false,
           fontsize=info_fontsize, visible=fits_right)

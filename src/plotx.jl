@@ -81,6 +81,7 @@ function _predict_row1_deficit(builder, target_h, window_w, n; panels=nothing,
         artifacts = builder(plot_grid)
         axes_list = _extract_axes(artifacts)
         _add_controls!(fig_probe, axes_list, builder, "__legend_probe__";
+                       fig_width=window_w + _controls_width(callbacks),
                        figsize=(window_w, target_h), panels, callbacks)
         # The builder reports each channel's own axislegend (`nothing` for a
         # channel that got none), so a legend is paired with the axis that

@@ -291,6 +291,17 @@ Y = X .^ 2
         @test !busy_seen[]
         img = MakieControlPlots._hourglass_image()
         @test size(img) == (32, 32)
+        # A short callback does not move the status text of a control row with
+        # a wide panel menu onto another row, so the plots keep their height.
+        long_panels(cb) = plotx(X, Y, 2 .* Y;
+            ylabels=["a very long panel name one", "another long panel name"],
+            fig="callbacks", disp=true, callbacks=cb)
+        long_panels(nothing)
+        hs_without = [ax.layoutobservables.computedbbox[].widths[2] for ax in _LAST_AXES[]]
+        long_panels([("x", () -> nothing)])
+        hs_with = [ax.layoutobservables.computedbbox[].widths[2] for ax in _LAST_AXES[]]
+        @test all(abs.(hs_with .- hs_without) .<= 2)
+        show1()
         # Hiding a panel keeps the user buttons.
         menu = only(filter(b -> b isa Makie.Menu, _LAST_FIG[].content))
         menu.selection[] = 2

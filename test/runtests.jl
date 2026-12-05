@@ -366,7 +366,7 @@ ts = @testset "MakieControlPlots" begin
         @test p isa PlotX
         @test p.type == 6
         @test p.X == [exp, cfd]
-        @test p.ylims == (nothing, (0, 0.1), nothing)
+        @test p.ylims == (nothing, (0, 0.1), nothing, nothing)
         mktempdir() do dir
             file = joinpath(dir, "p.jld2")
             MakieControlPlots.save(file, p)
@@ -416,6 +416,20 @@ ts = @testset "MakieControlPlots" begin
         @test filled.label[] == "CFD"
         @test length(filled[1][]) == count(ok)
         @test length(hollow[1][]) == count(.!ok)
+        # Four panels (with L/D) are laid out in a 2×2 grid
+        four = (alpha=X, cl=Y, cd=0.01 .+ Y, cm=-Y, ld=Y ./ (0.01 .+ Y), label="CFD")
+        plot_polars(four; disp=true, fig="polars", ld_lims=(0, 50))
+        axs = _extract_axes(_LAST_BUILDER[](GridLayout(Figure()[1, 1])))
+        @test length(axs) == 4
+        cell(ax) = (span = ax.layoutobservables.gridcontent[].span;
+                    (first(span.rows), first(span.cols)))
+        @test cell.(axs) == [(1, 1), (1, 2), (2, 1), (2, 2)]
+        @test axs[4].ylabel[] == L"C_\mathrm{l}/C_\mathrm{d}"
+        @test axs[4].limits[][2] == (0, 50)
+        # three ylabels (e.g. from a plot saved before L/D existed) still work
+        plot_polars(four; disp=true, fig="polars", ylabels=["a", "b", "c"])
+        axs = _extract_axes(_LAST_BUILDER[](GridLayout(Figure()[1, 1])))
+        @test axs[4].ylabel[] == L"C_\mathrm{l}/C_\mathrm{d}"
         @test_throws ErrorException plot_polars((alpha=X,))
         @test_throws ErrorException plot_polars((cl=Y,))
     end

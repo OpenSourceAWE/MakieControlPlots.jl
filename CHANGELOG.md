@@ -7,6 +7,9 @@
   in three panels side by side, e.g. to compare CFD results with measurements.
   Markers-only polars for measurements, open markers for points that did not
   converge, a note below the panels. New example `examples/polars.jl`.
+- An optional fourth panel of `plot_polars`, the lift-to-drag ratio L/D (polar
+  field `ld`, keyword `ld_lims`); four panels are shown in a 2×2 grid. New example
+  `examples/polars_depower.jl`: CFD polars of a powered and a depowered kite wing.
 
 ### Changed
 - `test/runtests.jl` activates the `test` environment itself, so

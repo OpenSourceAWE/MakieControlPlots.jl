@@ -383,7 +383,8 @@ function Base.display(p::PlotX; new_screen=true)
     elseif p.type == 6
         plot_polars(p.X...; title=p.title, xlabel=p.xlabel, ylabels=p.ylabels,
                     xlims=p.xlims, cl_lims=p.ylims[1], cd_lims=p.ylims[2],
-                    cm_lims=p.ylims[3], note=p.ann, fig=p.fig,
+                    cm_lims=p.ylims[3], ld_lims=get(p.ylims, 4, nothing),
+                    note=p.ann, fig=p.fig,
                     legend_position=p.legend_position, labelsize=p.ysize,
                     legendsize=p.legendsize, titlesize=p.titlesize, grid=p.grid,
                     disp=true, new_screen)

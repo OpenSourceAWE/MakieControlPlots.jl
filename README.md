@@ -501,10 +501,11 @@ this is a package extension.
 
 ### Airfoil polars
 
-`plot_polars` shows Cl, Cd and Cm over the angle of attack side by side, e.g. to
+`plot_polars` shows Cl, Cd, Cm and L/D over the angle of attack side by side, e.g. to
 compare CFD results with wind tunnel measurements. Each polar is a `NamedTuple` with
-the vector `alpha` [°] and any of `cl`, `cd` and `cm`; a panel is shown only if at
-least one polar has data for it.
+the vector `alpha` [°] and any of `cl`, `cd`, `cm` and `ld` (the lift-to-drag ratio,
+e.g. `ld = cl ./ cd`); a panel is shown only if at least one polar has data for it.
+Four panels are shown in a 2×2 grid, any other number in one row.
 
 ```julia
 using MakieControlPlots
@@ -522,13 +523,18 @@ measurements of Ladson (NASA TM-4074):
 
 <p align="center"><img src="./docs/polars.png" width="700" /></p>
 
+The example `examples/polars_depower.jl` compares the CFD polars of a powered and a
+depowered kite wing, with the L/D ratio as a fourth panel in a 2×2 grid.
+
 Full function signature:
 
 ```julia
 plot_polars(polars...; title="", xlabel=L"\alpha \; [^\circ]",
-            ylabels=[L"C_\mathrm{l}", L"C_\mathrm{d}", L"C_\mathrm{m}"],
+            ylabels=[L"C_\mathrm{l}", L"C_\mathrm{d}", L"C_\mathrm{m}",
+                     L"C_\mathrm{l}/C_\mathrm{d}"],
             xlims=nothing, cl_lims=nothing, cd_lims=nothing, cm_lims=nothing,
-            note="", fig="polars", legend_position=[:lt, :lt, :lb],
+            ld_lims=nothing, note="", fig="polars",
+            legend_position=[:lt, :lt, :lb, :rb],
             labelsize=18, legendsize=14, titlesize=18, grid=true,
             output_folder="output", disp=false, new_screen=true)
 ```

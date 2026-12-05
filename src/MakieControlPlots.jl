@@ -6,6 +6,7 @@ using Makie
 using Makie: RGBAf
 using GridLayoutBase
 import JLD2
+import InteractiveUtils
 using Pkg
 using Dates
 using StaticArraysCore

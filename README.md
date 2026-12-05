@@ -211,7 +211,7 @@ show1()
 ```
 
 See `examples/callbacks.jl` for an example with three buttons.
-The window of that example, with the three user buttons at the right:
+The window of that example after a click on its third button, "sin(2t), ramp":
 
 <p align="center"><img src="./docs/callbacks.png" width="500" /></p>
 

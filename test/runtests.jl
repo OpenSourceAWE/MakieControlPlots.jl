@@ -273,6 +273,21 @@ Y = X .^ 2
         @test _LAST_FIG[] === fig_before
         @test ylabels() == ["a", "b"]
         @test isempty(MakieControlPlots._CALLBACK_PENDING)
+        # A callback that redraws the window and then fails reports the error
+        # in the status text of the new figure, the one that is shown.
+        status_texts(fig) = [string(b.text[]) for b in fig.content if b isa Makie.Label]
+        push!(buttons, ("redraw, fail", () -> (show2(); error("after redraw"))))
+        show1()
+        fig_before = _LAST_FIG[]
+        @test_logs (:error, r"failed") match_mode=:any begin
+            user_btn("redraw, fail").clicks[] += 1
+            @test wait_until(() -> isempty(MakieControlPlots._CALLBACK_PENDING))
+        end
+        @test _LAST_FIG[] !== fig_before
+        @test any(occursin("after redraw", t) for t in status_texts(_LAST_FIG[]))
+        @test !any(occursin("after redraw", t) for t in status_texts(fig_before))
+        pop!(buttons)
+        show1()
         # A slow callback shows the busy cursor while it runs, and only then.
         busy_seen = Ref(false)
         push!(buttons, ("slow", () -> (sleep(0.3);

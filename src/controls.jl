@@ -13,6 +13,12 @@ const _GL_UNAVAILABLE = Ref(false)
 # buttons are ignored until it is done. Keyed by name rather than per figure,
 # because a callback usually replaces the figure whose button started it.
 const _CALLBACK_PENDING = Set{String}()
+# The status text handler (`flash_status!` of `_add_controls!`) of the figure
+# currently shown under each figure name. A callback that fails after its
+# window was redrawn -- by the callback itself, or by hiding a panel while it
+# ran -- reports through this, since the figure whose button started it is no
+# longer shown.
+const _STATUS_HANDLERS = Dict{String, Any}()
 
 using Printf: @sprintf
 
@@ -124,7 +130,9 @@ end
 # Calls the callback `f` of button `name` in figure `fig`, named `fig_name`. A
 # callback usually redraws the figure whose button started it, which must not
 # happen inside one of the figure's own event callbacks, so it runs in a task.
-# Errors are logged and shown in the status text instead of killing the window.
+# Errors are logged and shown in the status text of the figure shown at that
+# time (`flash_status!` is the originating figure's, used only if no figure is
+# registered under `fig_name`) instead of killing the window.
 # With `slow=true` the window shows an hourglass cursor while `f` runs. The
 # screen is looked up before `f` runs: a redraw replaces `fig` but keeps its
 # window, so the cursor is reset in the same window it was set in.
@@ -142,7 +150,8 @@ function _run_callback(f, name, fig, fig_name, flash_status!; slow=false)
         f()
     catch err
         @error "callback of button \"$name\" failed" exception=(err, catch_backtrace())
-        flash_status!("button \"$name\" failed: " * sprint(showerror, err))
+        report! = get(_STATUS_HANDLERS, fig_name, flash_status!)
+        report!("button \"$name\" failed: " * sprint(showerror, err))
     finally
         if !isnothing(screen)
             _set_busy_cursor!(screen, false)
@@ -701,7 +710,7 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
                               axes_list; figsize)
         flash_status!("saved $path")
     end
-    return nothing
+    return flash_status!
 end
 
 # Width of the "Panels" drop-down menu in the control row (0 without one).
@@ -796,8 +805,10 @@ function close(fig_name::String)
             end
         end
         empty!(_SCREENS)
+        empty!(_STATUS_HANDLERS)
         return nothing
     end
+    delete!(_STATUS_HANDLERS, fig_name)
     screen = get(_SCREENS, fig_name, nothing)
     if screen === nothing
         @warn "Figure \"$fig_name\" not found. Open figures: $(collect(keys(_SCREENS)))"
@@ -848,8 +859,11 @@ function _show_interactive(builder; figsize=_DEFAULT_PLOTSIZE,
     plot_grid = GridLayout(fig[1, 1])
     artifacts = builder(plot_grid)
     axes_list = _extract_axes(artifacts)
-    _add_controls!(fig, axes_list, builder, fig_name; output_folder,
-                   fig_width=window_size[1], figsize, panels, callbacks)
+    # Registered here, not in `_add_controls!`, which the plotx legend probe
+    # also calls for a figure that is never shown.
+    _STATUS_HANDLERS[fig_name] =
+        _add_controls!(fig, axes_list, builder, fig_name; output_folder,
+                       fig_width=window_size[1], figsize, panels, callbacks)
     _LAST_BUILDER[] = builder
     _LAST_FIGSIZE[] = figsize
     _LAST_AXES[] = axes_list

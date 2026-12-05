@@ -2,7 +2,8 @@ const _POLAR_FIELDS = (:cl, :cd, :cm)
 const _POLAR_MARKERS = (:circle, :rect, :utriangle, :diamond, :dtriangle, :star5)
 
 """
-    plot_polars(polars...; title="", xlabel="α [°]", ylabels=["Cl", "Cd", "Cm"],
+    plot_polars(polars...; title="", xlabel=L"\\alpha \\; [^\\circ]",
+                ylabels=[L"C_l", L"C_d", L"C_m"],
                 xlims=nothing, cl_lims=nothing, cd_lims=nothing, cm_lims=nothing,
                 note="", fig="polars", legend_position=[:lt, :lt, :lb],
                 labelsize=16, legendsize=14, titlesize=18, grid=true,
@@ -31,6 +32,7 @@ Optional fields of a polar:
 # Keywords
 - `title`: the title above the panels.
 - `xlabel`, `ylabels`: the axis labels; `ylabels` has one entry for Cl, Cd and Cm.
+  Strings, `LaTeXString`s (e.g. `L"C_L"` for a 3D wing) and Makie `rich` texts work.
 - `xlims`: the range of α of all panels; `cl_lims`, `cd_lims`, `cm_lims`: the y range
   of each panel, as `(min, max)` tuples. `nothing` for automatic limits.
 - `note`: a line of text below the panels, e.g. remarks on points outside the axes.
@@ -51,8 +53,8 @@ computed = (alpha=α, cl=0.105 .* α, cd=0.009 .+ 0.0001 .* α .^ 2,
 plot_polars(measured, computed; title="Polars", disp=true)
 ```
 """
-function plot_polars(polars::NamedTuple...; title="", xlabel="α [°]",
-                     ylabels=["Cl", "Cd", "Cm"], xlims=nothing, cl_lims=nothing,
+function plot_polars(polars::NamedTuple...; title="", xlabel=L"\alpha \; [^\circ]",
+                     ylabels=[L"C_l", L"C_d", L"C_m"], xlims=nothing, cl_lims=nothing,
                      cd_lims=nothing, cm_lims=nothing, note="", fig="polars",
                      legend_position=[:lt, :lt, :lb], labelsize=16, legendsize=14,
                      titlesize=18, grid=true, output_folder="output", disp=false,
@@ -91,7 +93,7 @@ function _polars_builder(layout, polars, panels; title, xlabel, ylabels, xlims, 
         Label(layout[row, 1:n], title; fontsize=titlesize, font=TITLE_FONT)
         row += 1
     end
-    axes = [Axis(layout[row, j]; xlabel=string(xlabel), ylabel=string(ylabels[i]),
+    axes = [Axis(layout[row, j]; xlabel, ylabel=ylabels[i],
                  xlabelsize=labelsize, ylabelsize=labelsize, xgridvisible=grid,
                  ygridvisible=grid) for (j, i) in enumerate(panels)]
     colors = Makie.wong_colors()
@@ -121,14 +123,14 @@ function _polars_builder(layout, polars, panels; title, xlabel, ylabels, xlims, 
         end
     end
     if !isempty(note)
-        Label(layout[row + 1, 1:n], string(note); fontsize=0.8 * labelsize)
+        Label(layout[row + 1, 1:n], note; fontsize=0.8 * labelsize)
     end
     return (; axes)
 end
 
 function _draw_polar!(ax, p, y, color, marker)
     alpha = p.alpha
-    label = haskey(p, :label) ? string(p.label) : nothing
+    label = get(p, :label, nothing)
     if get(p, :scatter, false)
         scatter!(ax, alpha, y; color, marker, markersize=9, label)
         return

@@ -7,6 +7,7 @@ using Test
 using MakieControlPlots
 using MakieControlPlots: PlotX
 using JLD2
+using LaTeXStrings
 import Makie
 import Makie: Figure
 Base.display(::Figure) = nothing
@@ -376,7 +377,12 @@ Y = X .^ 2
         plot_polars(exp; disp=true, fig="polars", note="no Cm")
         axs = _extract_axes(_LAST_BUILDER[](GridLayout(Figure()[1, 1])))
         @test length(axs) == 2
-        @test axs[2].ylabel[] == "Cd"
+        @test axs[2].ylabel[] == L"C_d"
+        # LaTeX labels reach the axis unchanged, not as "$C_d$" text
+        plot_polars((alpha=X, cl=Y, label=L"C_l^{exp}"); disp=true, fig="polars",
+                    ylabels=[L"c_l", "b", "c"])
+        axs = _extract_axes(_LAST_BUILDER[](GridLayout(Figure()[1, 1])))
+        @test axs[1].ylabel[] isa LaTeXString
         @test_throws ErrorException plot_polars((alpha=X,))
         @test_throws ErrorException plot_polars((cl=Y,))
     end

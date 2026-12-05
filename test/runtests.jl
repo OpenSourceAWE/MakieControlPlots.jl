@@ -1,3 +1,8 @@
+using Pkg
+if dirname(Pkg.project().path) != @__DIR__
+    Pkg.activate(@__DIR__)
+end
+
 using Test
 using MakieControlPlots
 using MakieControlPlots: PlotX
@@ -348,6 +353,34 @@ Y = X .^ 2
         @test p.type == 3
     end
 
+    @testset "plot_polars" begin
+        import MakieControlPlots: _LAST_BUILDER, _extract_axes
+        import Makie: GridLayout
+        exp = (alpha=X, cl=Y, cd=0.01 .+ Y, label="experiment", scatter=true)
+        cfd = (alpha=X, cl=Y, cd=Y, cm=-Y, label="CFD", converged=X .< 0.9)
+        p = plot_polars(exp, cfd; cd_lims=(0, 0.1), title="polars")
+        @test p isa PlotX
+        @test p.type == 6
+        @test p.X == [exp, cfd]
+        @test p.ylims == (nothing, (0, 0.1), nothing)
+        mktempdir() do dir
+            file = joinpath(dir, "p.jld2")
+            MakieControlPlots.save(file, p)
+            p2 = MakieControlPlots.load(file)
+            @test p2.type == 6
+            @test p2.X == p.X
+        end
+        # One panel per coefficient that is present
+        plot_polars(cfd; disp=true, fig="polars")
+        @test length(_extract_axes(_LAST_BUILDER[](GridLayout(Figure()[1, 1])))) == 3
+        plot_polars(exp; disp=true, fig="polars", note="no Cm")
+        axs = _extract_axes(_LAST_BUILDER[](GridLayout(Figure()[1, 1])))
+        @test length(axs) == 2
+        @test axs[2].ylabel[] == "Cd"
+        @test_throws ErrorException plot_polars((alpha=X,))
+        @test_throws ErrorException plot_polars((cl=Y,))
+    end
+
     @testset "save/load round-trip" begin
         p = plot(X, Y; xlabel="x", ylabel="y")
         mktempdir() do dir
@@ -376,6 +409,7 @@ Y = X .^ 2
                         ylabels=[["left","right"], "c"],
                         labels=[["l","r"], nothing], disp=true),
             () -> plotxy(Y, X; xlabel="X", ylabel="Y", disp=true),
+            () -> plot_polars((alpha=X, cl=Y, cd=Y, cm=Y, label="a"); disp=true),
             () -> plot(rand(10, 2); title="Matrix", disp=true),
             () -> plot([0.1, 0.2, 0.3], rand(3, 2); title="X+Matrix", disp=true),
         ]

@@ -14,7 +14,7 @@ using LaTeXStrings
 import Base: close
 
 export bode_plot, close, install_examples, load, migrate_legacy_plotx_file,
-    plot, plot2d, plotx, plotxy, save, savefig, wait_for_figures
+    plot, plot2d, plot_polars, plotx, plotxy, save, savefig, wait_for_figures
 
 TITLE_FONT::String = "CMU Serif"
 LINE_WIDTH::Float64 = 2
@@ -330,6 +330,7 @@ include("plot.jl")
 include("plotx.jl")
 include("plotxy.jl")
 include("plot2d.jl")
+include("polars.jl")
 include("precompile.jl")
 
 function Base.display(p::PlotX; new_screen=true)
@@ -379,6 +380,13 @@ function Base.display(p::PlotX; new_screen=true)
              legendsize=p.legendsize, disp=true, new_screen,
              titlesize=p.titlesize, xscale=p.xscale, grid=p.grid,
              label=p.label, xticks=p.xticks, yticks=p.yticks)
+    elseif p.type == 6
+        plot_polars(p.X...; title=p.title, xlabel=p.xlabel, ylabels=p.ylabels,
+                    xlims=p.xlims, cl_lims=p.ylims[1], cd_lims=p.ylims[2],
+                    cm_lims=p.ylims[3], note=p.ann, fig=p.fig,
+                    legend_position=p.legend_position, labelsize=p.ysize,
+                    legendsize=p.legendsize, titlesize=p.titlesize, grid=p.grid,
+                    disp=true, new_screen)
     end
     return nothing
 end

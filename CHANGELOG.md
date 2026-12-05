@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## v0.1.28 05-12-2026
+
+### Added
+- The function `plot_polars`: airfoil polars, Cl, Cd and Cm over the angle of attack
+  in three panels side by side, e.g. to compare CFD results with measurements.
+  Markers-only polars for measurements, open markers for points that did not
+  converge, a note below the panels. New example `examples/polars.jl`.
+
+### Changed
+- `test/runtests.jl` activates the `test` environment itself, so
+  `include("test/runtests.jl")` works in a REPL started with the main project.
+
 ## v0.1.27 05-12-2026
 
 ### Added

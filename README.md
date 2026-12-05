@@ -211,6 +211,10 @@ show1()
 ```
 
 See `examples/callbacks.jl` for an example with three buttons.
+The window of that example, with the three user buttons at the right:
+
+<p align="center"><img src="./docs/callbacks.png" width="500" /></p>
+
 Callbacks run in a separate task; clicks on the buttons of a window are
 ignored while one of its callbacks is still running, and an error in a callback
 is logged and shown in the status text. The buttons are not part of PNG/PDF

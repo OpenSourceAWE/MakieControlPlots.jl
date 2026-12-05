@@ -17,7 +17,8 @@ Usage: bin/install [-y] [-i] [-h|--help]
 Make this checkout ready to use with the tested package versions:
   - check that the active Julia version is supported, i.e. that a
     Manifest-v<version>.toml.default exists for it
-  - add the General registry if there is no registry yet, otherwise update it
+  - add the General registry if it is missing, otherwise update it (only General,
+    other registries in the depot are left alone)
   - back up manifests that are no longer needed (*.bak): a plain Manifest.toml,
     a Manifest-v<version>.toml of an unsupported Julia version, a locally changed
     Manifest-v<version>.toml and the manifests in examples/ and test/, which are
@@ -226,13 +227,22 @@ if ! is_supported "$version"; then
 fi
 echo "Installing for Julia $version..."
 
-# Pkg.resolve() fails in an empty depot, so add the General registry if there is none;
+# Pkg.resolve() fails without the General registry, so add it if it is missing;
 # otherwise update it, because the default manifest may contain package versions that
-# were registered recently
-echo "Updating the package registry ..."
+# were registered recently. Only General is updated: other registries in the depot,
+# e.g. private ones that are not reachable from here, are not needed by this package.
+# A failed update is only a warning, the local copy of General may be recent enough.
+echo "Updating the General registry ..."
 julia --startup-file=no -e 'using Pkg
-    isempty(Pkg.Registry.reachable_registries()) ? Pkg.Registry.add("General") :
-        Pkg.Registry.update()'
+    if !any(r -> r.name == "General", Pkg.Registry.reachable_registries())
+        Pkg.Registry.add("General")
+    else
+        try
+            Pkg.Registry.update("General")
+        catch e
+            @warn "Could not update the General registry, using the local copy" exception=e
+        end
+    end'
 
 manifest="Manifest-v$version.toml"
 # examples and test are part of the workspace and use the manifest of the main

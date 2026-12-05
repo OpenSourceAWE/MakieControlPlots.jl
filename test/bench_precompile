@@ -29,7 +29,13 @@ using Pkg
 t_inst = @timed Pkg.add(path=\"$REPO\")
 t_prec = @timed Pkg.precompile()
 open(\"times.txt\", \"w\") do io
-    println(io, \"installation:       \", round(t_inst.time; digits=1), \" s\")
+    for dep in sort!(collect(values(Pkg.dependencies())); by=d -> d.name)
+        if dep.name in (\"MakieControlPlots\", \"Makie\", \"GLMakie\", \"CairoMakie\")
+            println(io, rpad(dep.name * \":\", 20), \"v\", dep.version)
+        end
+    end
+    println(io)
+    println(io, \"installation:        \", round(t_inst.time; digits=1), \" s\")
     println(io, \"precompilation:     \", round(t_prec.time; digits=1), \" s\")
 end
 "

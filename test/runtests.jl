@@ -377,7 +377,7 @@ Y = X .^ 2
         plot_polars(exp; disp=true, fig="polars", note="no Cm")
         axs = _extract_axes(_LAST_BUILDER[](GridLayout(Figure()[1, 1])))
         @test length(axs) == 2
-        @test axs[2].ylabel[] == L"C_d"
+        @test axs[2].ylabel[] == L"C_\mathrm{d}"
         # LaTeX labels reach the axis unchanged, not as "$C_d$" text
         plot_polars((alpha=X, cl=Y, label=L"C_l^{exp}"); disp=true, fig="polars",
                     ylabels=[L"c_l", "b", "c"])

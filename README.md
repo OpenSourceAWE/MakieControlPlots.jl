@@ -526,10 +526,10 @@ Full function signature:
 
 ```julia
 plot_polars(polars...; title="", xlabel=L"\alpha \; [^\circ]",
-            ylabels=[L"C_l", L"C_d", L"C_m"],
+            ylabels=[L"C_\mathrm{l}", L"C_\mathrm{d}", L"C_\mathrm{m}"],
             xlims=nothing, cl_lims=nothing, cd_lims=nothing, cm_lims=nothing,
             note="", fig="polars", legend_position=[:lt, :lt, :lb],
-            labelsize=16, legendsize=14, titlesize=18, grid=true,
+            labelsize=18, legendsize=14, titlesize=18, grid=true,
             output_folder="output", disp=false, new_screen=true)
 ```
 

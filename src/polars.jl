@@ -3,10 +3,10 @@ const _POLAR_MARKERS = (:circle, :rect, :utriangle, :diamond, :dtriangle, :star5
 
 """
     plot_polars(polars...; title="", xlabel=L"\\alpha \\; [^\\circ]",
-                ylabels=[L"C_l", L"C_d", L"C_m"],
+                ylabels=[L"C_\\mathrm{l}", L"C_\\mathrm{d}", L"C_\\mathrm{m}"],
                 xlims=nothing, cl_lims=nothing, cd_lims=nothing, cm_lims=nothing,
                 note="", fig="polars", legend_position=[:lt, :lt, :lb],
-                labelsize=16, legendsize=14, titlesize=18, grid=true,
+                labelsize=18, legendsize=14, titlesize=18, grid=true,
                 output_folder="output", disp=false, new_screen=true) -> PlotX
 
 Plot airfoil polars side by side: the lift coefficient Cl, the drag coefficient Cd and
@@ -32,7 +32,7 @@ Optional fields of a polar:
 # Keywords
 - `title`: the title above the panels.
 - `xlabel`, `ylabels`: the axis labels; `ylabels` has one entry for Cl, Cd and Cm.
-  Strings, `LaTeXString`s (e.g. `L"C_L"` for a 3D wing) and Makie `rich` texts work.
+  Strings, `LaTeXString`s (e.g. `L"C_\\mathrm{L}"` for a 3D wing) and Makie `rich` texts work.
 - `xlims`: the range of α of all panels; `cl_lims`, `cd_lims`, `cm_lims`: the y range
   of each panel, as `(min, max)` tuples. `nothing` for automatic limits.
 - `note`: a line of text below the panels, e.g. remarks on points outside the axes.
@@ -54,9 +54,10 @@ plot_polars(measured, computed; title="Polars", disp=true)
 ```
 """
 function plot_polars(polars::NamedTuple...; title="", xlabel=L"\alpha \; [^\circ]",
-                     ylabels=[L"C_l", L"C_d", L"C_m"], xlims=nothing, cl_lims=nothing,
-                     cd_lims=nothing, cm_lims=nothing, note="", fig="polars",
-                     legend_position=[:lt, :lt, :lb], labelsize=16, legendsize=14,
+                     ylabels=[L"C_\mathrm{l}", L"C_\mathrm{d}", L"C_\mathrm{m}"],
+                     xlims=nothing, cl_lims=nothing, cd_lims=nothing, cm_lims=nothing,
+                     note="", fig="polars", legend_position=[:lt, :lt, :lb],
+                     labelsize=18, legendsize=14,
                      titlesize=18, grid=true, output_folder="output", disp=false,
                      new_screen=true)
     isempty(polars) && error("plot_polars needs at least one polar")

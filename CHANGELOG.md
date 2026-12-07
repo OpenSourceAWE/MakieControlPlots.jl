@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## Unreleased
+## v0.1.30 07-12-2026
 
 ### Added
 - The keyword `checkboxes` of `plotx`: a vector of `(name, checked, f)` tuples that

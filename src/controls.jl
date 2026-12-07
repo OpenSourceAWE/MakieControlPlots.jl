@@ -3,6 +3,8 @@ const _LAST_FIGSIZE = Ref{Any}(nothing)
 const _LAST_AXES = Ref{Any}(nothing)
 const _LAST_FIG = Ref{Any}(nothing)
 const _LAST_SCREEN = Ref{Any}(nothing)
+# Set by `savefig(p, filename)`: the plot's builder and size go here, and no window opens.
+const _EXPORT_SINK = Base.ScopedValues.ScopedValue{Union{Nothing,Ref{Any}}}(nothing)
 const _SCREENS = Dict{String, Any}()
 const _CONTROLS_HEIGHT = 40
 # Gap between the plots and the column of user buttons of `callbacks`.
@@ -879,9 +881,14 @@ function _display_figure(fig::Figure, fig_name::String, new_screen::Bool)
     return screen
 end
 
-function _show_interactive(builder; figsize=_DEFAULT_PLOTSIZE,
+function _show_interactive(builder; figsize=_DEFAULT_PLOTSIZE, export_size=figsize,
                            fig_name::String="", output_folder="output",
                            new_screen=true, panels=nothing, callbacks=nothing)
+    sink = _EXPORT_SINK[]
+    if !isnothing(sink)
+        sink[] = (; builder, figsize=export_size)
+        return (nothing, nothing)
+    end
     window_size = (figsize[1] + _controls_width(callbacks), figsize[2] + _CONTROLS_HEIGHT)
     fig = Figure(; size=window_size)
     plot_grid = GridLayout(fig[1, 1])
@@ -893,7 +900,7 @@ function _show_interactive(builder; figsize=_DEFAULT_PLOTSIZE,
         _add_controls!(fig, axes_list, builder, fig_name; output_folder,
                        fig_width=window_size[1], figsize, panels, callbacks)
     _LAST_BUILDER[] = builder
-    _LAST_FIGSIZE[] = figsize
+    _LAST_FIGSIZE[] = export_size
     _LAST_AXES[] = axes_list
     _LAST_FIG[] = fig
     screen = _display_figure(fig, fig_name, new_screen)
@@ -902,16 +909,33 @@ function _show_interactive(builder; figsize=_DEFAULT_PLOTSIZE,
     return (fig, screen)
 end
 
+"""
+    savefig(filename; output_folder="output") -> path
+    savefig(p::PlotX, filename; output_folder="output") -> path
+
+Write the most recently shown plot, at its current zoom, or the plot `p` without
+showing it, to `filename`; a `filename` without a directory goes to `output_folder`.
+"""
 function savefig(filename::String; output_folder="output")
     if _LAST_BUILDER[] === nothing
         error("no plot to save; call plot/plotx/plotxy/plot2d with disp=true first")
     end
+    figsize = something(_LAST_FIGSIZE[], _DEFAULT_PLOTSIZE)
+    return _write_figure(filename, _LAST_BUILDER[], _LAST_AXES[]; figsize, output_folder)
+end
+
+function savefig(p::PlotX, filename::String; output_folder="output")
+    sink = Ref{Any}(nothing)
+    Base.ScopedValues.with(() -> display(p), _EXPORT_SINK => sink)
+    return _write_figure(filename, sink[].builder, nothing; sink[].figsize, output_folder)
+end
+
+function _write_figure(filename, builder, source_axes; figsize, output_folder)
     dir = dirname(filename)
     name = replace(basename(filename), " " => "_")
     target = isempty(dir) ? joinpath(_ensure_folder(output_folder), name) :
              joinpath(dir, name)
-    figsize = something(_LAST_FIGSIZE[], _DEFAULT_PLOTSIZE)
-    path = _export_figure(target, _LAST_BUILDER[], _LAST_AXES[]; figsize)
+    path = _export_figure(target, builder, source_axes; figsize)
     @info "wrote $path"
     return path
 end

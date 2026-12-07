@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## Unreleased
+
+### Added
+- `savefig(p, filename)` writes a plot to a file without showing it, so scripts and
+  headless runs can save plots without opening a window or an image viewer.
+
 ## v0.1.28 05-12-2026
 
 ### Added

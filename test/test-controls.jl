@@ -135,6 +135,27 @@ include("setup.jl")
             @test size(img) == (figsize[2] * ppu, figsize[1] * ppu)
         end
     end
+
+    @testset "savefig writes a plot without showing it" begin
+        import Makie: FileIO
+        import MakieControlPlots: _LAST_BUILDER, _LAST_FIGSIZE, _SCREENS
+
+        shown = plot(X, Y; disp=true)
+        last_builder = _LAST_BUILDER[]
+        screens = copy(_SCREENS)
+        hidden = plotx(X, Y, 2 .* Y, 3 .* Y, 4 .* Y, 5 .* Y;
+                       ylabels=["a","b","c","d","e"], fig="hidden")
+        mktempdir() do dir
+            path = savefig(hidden, joinpath(dir, "hidden.png"))
+            @test isfile(path)
+            @test _LAST_BUILDER[] === last_builder
+            @test _SCREENS == screens
+            display(hidden)
+            figsize = _LAST_FIGSIZE[]
+            @test size(FileIO.load(path)) == (figsize[2], figsize[1])
+        end
+        haskey(_SCREENS, "hidden") && MakieControlPlots.close("hidden")
+    end
 end
 # Close the windows that the tests of this file opened
 MakieControlPlots.close("all")

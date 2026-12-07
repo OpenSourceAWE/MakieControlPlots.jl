@@ -50,6 +50,9 @@ _has_callbacks(callbacks) = !isnothing(callbacks) && !isempty(callbacks)
 # A checkbox of the keyword `checkboxes` of `plotx`, shown in the column of the
 # user buttons: the label `name`, the state `checked` it is drawn with, and `f`,
 # called with the new state on a click.
+# Gap in pixels between the user buttons and the checkboxes below them.
+const _CHECKBOX_GAP = 16
+
 struct _UserCheckbox
     name::String
     checked::Bool
@@ -623,6 +626,9 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
                                  axes=axes_list), b.clicks)
         end
         rowgap!(user_btns, 4)
+        # A larger gap between the last button and the first checkbox.
+        n_btns = count(c -> !(c isa _UserCheckbox), callbacks)
+        0 < n_btns < length(callbacks) && rowgap!(user_btns, n_btns, _CHECKBOX_GAP)
         colgap!(fig.layout, 1, _CALLBACK_COL_GAP)
     end
 

@@ -362,6 +362,13 @@ include("setup.jl")
         @test "double" in labels()
         @test only(filter(b -> b isa Makie.Button && b.label[] == "again",
                           _LAST_FIG[].content)) isa Makie.Button
+        # The gap between the button and the checkbox is larger than the one
+        # between buttons.
+        bb(o) = o.layoutobservables.computedbbox[]
+        btn = only(filter(b -> b isa Makie.Button && b.label[] == "again",
+                          _LAST_FIG[].content))
+        gap = bb(btn).origin[2] - (bb(checkbox()).origin[2] + bb(checkbox()).widths[2])
+        @test gap >= MakieControlPlots._CHECKBOX_GAP
         checkbox().checked[] = true
         @test wait_until(() -> ylabels() == ["a", "2b"])
         @test double[]

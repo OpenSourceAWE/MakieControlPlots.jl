@@ -158,7 +158,7 @@ plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
       disp=false, new_screen=true, legendsize=16, titlesize=18,
       xscale=:identity, grid=true, xticks=nothing, rowgap=18,
       linestyle=nothing, color=nothing, yerr=nothing, callbacks=nothing,
-      yticks=nothing)
+      yticks=nothing, checkboxes=nothing)
 ```
 
 The optional parameter `ysize` can be used to change the size of the y-axis
@@ -231,6 +231,22 @@ show1()
 ```
 
 See `examples/callbacks.jl` for an example with three buttons.
+
+The optional keyword `checkboxes` adds checkboxes below the buttons: a vector of
+`(name, checked, f)` tuples, `checked` the state the checkbox is drawn with. A click
+calls `f(state)` with the new state, a `Bool`; like a button callback, `f` can call
+`plotx` again with the same `fig` name, `callbacks` and `checkboxes`, passing the
+new state as `checked`. An optional fourth element `slow=true` shows an hourglass
+mouse cursor while `f` runs:
+
+```julia
+double = false
+function show()
+    plotx(t, (double ? 2 : 1) .* sin.(t); ylabels=["sin"], fig="checkboxes",
+          disp=true, checkboxes=[("double", double, s -> (global double = s; show()))])
+end
+show()
+```
 The window of that example after a click on its third button, "sin(2t), ramp":
 
 <p align="center"><img src="./docs/callbacks.png" width="500" /></p>
@@ -306,7 +322,7 @@ plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
       disp=false, new_screen=true, legendsize=16, titlesize=18,
       xscale=:identity, grid=true, xticks=nothing, rowgap=18,
       linestyle=nothing, color=nothing, yerr=nothing, callbacks=nothing,
-      yticks=nothing)
+      yticks=nothing, checkboxes=nothing)
 ```
 
 ### Gaps in the data

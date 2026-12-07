@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## Unreleased
+
+### Added
+- The keyword `checkboxes` of `plotx`: a vector of `(name, checked, f)` tuples that
+  adds checkboxes below the user buttons at the right side of the window. A click
+  calls `f(state)` with the new state; `f` can call `plotx` again with the same `fig`
+  name to show the plot for that state. An optional fourth element `slow=true`
+  shows an hourglass mouse cursor while `f` runs.
+
 ## v0.1.29 07-12-2026
 
 ### Added

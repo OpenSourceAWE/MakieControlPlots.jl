@@ -320,6 +320,65 @@ include("setup.jl")
         MakieControlPlots.close("zoom")
     end
 
+    @testset "plotx checkboxes" begin
+        import MakieControlPlots: _LAST_AXES, _LAST_FIG, _check_checkboxes,
+                                  _controls_width, _CALLBACK_PENDING
+        import Makie
+
+        @test _check_checkboxes(nothing) === nothing
+        @test _check_checkboxes([("a", false, s -> s), ("b", true, s -> s, true)]) === nothing
+        @test_throws ArgumentError _check_checkboxes(("a", false, s -> s))
+        @test_throws ArgumentError _check_checkboxes([("a", s -> s)])
+        @test_throws ArgumentError _check_checkboxes([("", false, s -> s)])
+        @test_throws ArgumentError _check_checkboxes([("a", 1, s -> s)])
+        @test_throws ArgumentError _check_checkboxes([("a", false, () -> 1)])
+        @test_throws ArgumentError _check_checkboxes([("a", false, s -> s, 1)])
+        @test_throws ArgumentError plotx(X, Y; checkboxes=[("a", false)])
+
+        function wait_until(cond)
+            for _ in 1:50
+                cond() && return true
+                sleep(0.1)
+            end
+            return cond()
+        end
+        checkbox() = only(filter(b -> b isa Makie.Checkbox, _LAST_FIG[].content))
+        labels() = [string(l.text[]) for l in _LAST_FIG[].content if l isa Makie.Label]
+        ylabels() = [ax.ylabel[] for ax in _LAST_AXES[]]
+
+        # The checkbox is drawn with the given state; a click calls f with the
+        # new state, and f redraws the window with that state.
+        double = Ref(false)
+        buttons = Any[]
+        function show()
+            plotx(X, Y, (double[] ? 2 : 1) .* Y;
+                  ylabels=double[] ? ["a", "2b"] : ["a", "b"], fig="checkboxes",
+                  disp=true, callbacks=buttons,
+                  checkboxes=[("double", double[], s -> (double[] = s; show()))])
+        end
+        push!(buttons, ("again", show))
+        show()
+        @test checkbox().checked[] == false
+        @test "double" in labels()
+        @test only(filter(b -> b isa Makie.Button && b.label[] == "again",
+                          _LAST_FIG[].content)) isa Makie.Button
+        checkbox().checked[] = true
+        @test wait_until(() -> ylabels() == ["a", "2b"])
+        @test double[]
+        @test checkbox().checked[] == true
+        checkbox().checked[] = false
+        @test wait_until(() -> ylabels() == ["a", "b"])
+        @test isempty(_CALLBACK_PENDING)
+        # Only checkboxes, no buttons: the column is there and wide enough.
+        plotx(X, Y; ylabels=["a"], fig="checkboxes", disp=true,
+              checkboxes=[("a long checkbox label", false, s -> nothing)])
+        @test checkbox() isa Makie.Checkbox
+        @test _controls_width(MakieControlPlots._user_controls(nothing,
+                  [("a long checkbox label", false, s -> nothing)])) >
+              _controls_width([("a long checkbox label", () -> nothing)])
+        MakieControlPlots.close("checkboxes")
+    end
+
     @testset "plotx twin y-axis needs two curves" begin
         import MakieControlPlots: _LAST_BUILDER, _extract_axes
         import Makie: GridLayout

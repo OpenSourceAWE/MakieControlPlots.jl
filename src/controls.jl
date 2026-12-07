@@ -47,10 +47,34 @@ using Printf: @sprintf
 
 _has_callbacks(callbacks) = !isnothing(callbacks) && !isempty(callbacks)
 
+# A checkbox of the keyword `checkboxes` of `plotx`, shown in the column of the
+# user buttons: the label `name`, the state `checked` it is drawn with, and `f`,
+# called with the new state on a click.
+struct _UserCheckbox
+    name::String
+    checked::Bool
+    f::Any
+    slow::Bool
+end
+
+# The user buttons of `callbacks` followed by the checkboxes of `checkboxes`, as
+# one vector for the column right of the plots; `nothing` if there are none.
+function _user_controls(callbacks, checkboxes)
+    (isnothing(checkboxes) || isempty(checkboxes)) && return callbacks
+    boxes = [_UserCheckbox(c[1], c[2], c[3], length(c) == 4 ? c[4] : false)
+             for c in checkboxes]
+    return isnothing(callbacks) ? Any[boxes...] : Any[callbacks..., boxes...]
+end
+
+# Width in pixels of the label of a user control at the standard button font
+# size (12 px); a checkbox needs room for the box and a gap left of it.
+_user_label_px(c) = c isa _UserCheckbox ? length(c.name) * 0.6 * 12 + 24 :
+                                          length(c[1]) * 0.6 * 12
+
 # Width of the user buttons of `callbacks`: all the same, wide enough for the
 # longest label at the standard button font size (12 px).
 _callback_btn_width(callbacks) =
-    clamp(round(Int, maximum(c -> length(c[1]), callbacks) * 0.6 * 12) + 16, 60, 220)
+    clamp(round(Int, maximum(_user_label_px, callbacks)) + 16, 60, 220)
 
 # Extra window width for the column of user buttons right of the plots (0
 # without `callbacks`), so that the plots keep their size.
@@ -75,6 +99,31 @@ function _check_callbacks(callbacks)
             throw(ArgumentError("the callback of button \"$name\" must be callable without arguments"))
         (length(c) == 2 || c[3] isa Bool) ||
             throw(ArgumentError("the third element (slow) of callback \"$name\" must be a Bool, got $(repr(c[3]))"))
+    end
+    return nothing
+end
+
+# `checkboxes` is `nothing` or a vector of `(name, checked, f)` or
+# `(name, checked, f, slow)` tuples: `name` is the label of a checkbox,
+# `checked` its state when drawn, `f` a function called with the new state
+# (a `Bool`) on a click. With `slow=true` (default `false`) the mouse cursor is
+# an hourglass while `f` runs.
+function _check_checkboxes(checkboxes)
+    isnothing(checkboxes) && return nothing
+    checkboxes isa AbstractVector ||
+        throw(ArgumentError("checkboxes must be a vector of (name, checked, function) or (name, checked, function, slow) tuples"))
+    for c in checkboxes
+        (c isa Tuple && length(c) in (3, 4)) ||
+            throw(ArgumentError("each entry of checkboxes must be a (name, checked, function) or (name, checked, function, slow) tuple, got $(repr(c))"))
+        name, checked, f = c
+        (name isa AbstractString && !isempty(name)) ||
+            throw(ArgumentError("the name of a checkbox must be a non-empty string, got $(repr(name))"))
+        checked isa Bool ||
+            throw(ArgumentError("the state (checked) of checkbox \"$name\" must be a Bool, got $(repr(checked))"))
+        applicable(f, true) ||
+            throw(ArgumentError("the function of checkbox \"$name\" must take one argument, the new state"))
+        (length(c) == 3 || c[4] isa Bool) ||
+            throw(ArgumentError("the fourth element (slow) of checkbox \"$name\" must be a Bool, got $(repr(c[4]))"))
     end
     return nothing
 end
@@ -223,6 +272,24 @@ function _run_callback(f, name, fig, fig_name, flash_status!; slow=false, axes=A
         delete!(_CALLBACK_PENDING, fig_name)
     end
     return nothing
+end
+
+# A checkbox `c` with its label at `pos` of the column of user buttons. A click
+# while a callback of the window is still running leaves the box unchanged, as
+# such clicks on user buttons are ignored, so the box always shows the state of
+# the plot.
+function _add_user_checkbox!(pos, c::_UserCheckbox, fontsize, fig, fig_name,
+                             flash_status!, axes_list)
+    row = GridLayout(pos; halign=:left)
+    box = Checkbox(row[1, 1]; checked=c.checked,
+                   onchange=state -> fig_name in _CALLBACK_PENDING ? state : !state)
+    Label(row[1, 2], c.name; fontsize, halign=:left)
+    colgap!(row, 6)
+    on(box.checked) do state
+        _run_callback(() -> c.f(state), c.name, fig, fig_name, flash_status!;
+                      slow=c.slow, axes=axes_list)
+    end
+    return box
 end
 
 function _interp_line_y(p, x::Real)
@@ -544,6 +611,11 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
         user_btns = GridLayout(fig[1, 2]; valign=:top, tellheight=false)
         btn_w = _callback_btn_width(callbacks)
         for (k, c) in enumerate(callbacks)
+            if c isa _UserCheckbox
+                _add_user_checkbox!(user_btns[k, 1], c, btn_fs, fig, fig_name,
+                                    flash_status!, axes_list)
+                continue
+            end
             name, f = c
             slow = _callback_slow(c)
             b = mkbtn_at(user_btns[k, 1], name; width=btn_w)

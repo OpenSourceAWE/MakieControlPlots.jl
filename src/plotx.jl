@@ -246,8 +246,12 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
                disp=false, new_screen=true, legendsize=16, titlesize=18,
                xscale::Symbol=:identity, grid=true, xticks=nothing, rowgap=18,
                linestyle=nothing, color=nothing, yerr=nothing, callbacks=nothing,
-               yticks=nothing)
+               yticks=nothing, checkboxes=nothing)
     _check_callbacks(callbacks)
+    _check_checkboxes(checkboxes)
+    # From here on `callbacks` holds the buttons and the checkboxes of the column
+    # right of the plots.
+    callbacks = _user_controls(callbacks, checkboxes)
     X, Y = _nan(X), _nan(Y)
     ylsize = isnothing(ysize) ? labelsize : ysize
     xlsize = isnothing(xsize) ? labelsize : xsize

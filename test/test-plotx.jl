@@ -405,5 +405,35 @@ include("setup.jl")
         @test lims.origin[1] ≈ first(X)
         @test lims.origin[1] + lims.widths[1] ≈ last(X)
     end
+
+    @testset "plotx yticks" begin
+        import CairoMakie, Makie
+        import MakieControlPlots: _LAST_AXES
+
+        CairoMakie.activate!()
+        states = ([0, 1], ["swell", "wind sea"])
+        p = plotx(X, Y, 2 .* Y; ylabels=["a", "b"], yticks=[nothing, states],
+                  disp=true)
+        @test p.yticks == [nothing, states]
+        axs = _LAST_AXES[]
+        @test axs[1].yticks[] isa Makie.Automatic
+        @test axs[2].yticks[] == states
+        # Fewer entries than channels: the others keep the automatic ticks.
+        plotx(X, Y, 2 .* Y; ylabels=["a", "b"], yticks=[states], disp=true)
+        @test _LAST_AXES[][1].yticks[] == states
+        @test _LAST_AXES[][2].yticks[] isa Makie.Automatic
+        # A twin channel applies them to its left axis only.
+        plotx(X, [Y, 2 .* Y]; ylabels=[["left", "right"]], yticks=[states],
+              disp=true)
+        left, right = _LAST_AXES[]
+        @test left.yticks[] == states
+        @test right.yticks[] isa Makie.Automatic
+        # save and load keep them.
+        mktempdir() do dir
+            file = joinpath(dir, "yticks.jld2")
+            MakieControlPlots.save(file, p)
+            @test MakieControlPlots.load(file).yticks == [nothing, states]
+        end
+    end
 end
 nothing

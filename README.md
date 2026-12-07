@@ -157,7 +157,8 @@ plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
       legend_position=:auto, output_folder="output", yzoom=1.0,
       disp=false, new_screen=true, legendsize=16, titlesize=18,
       xscale=:identity, grid=true, xticks=nothing, rowgap=18,
-      linestyle=nothing, color=nothing, yerr=nothing, callbacks=nothing)
+      linestyle=nothing, color=nothing, yerr=nothing, callbacks=nothing,
+      yticks=nothing)
 ```
 
 The optional parameter `ysize` can be used to change the size of the y-axis
@@ -173,6 +174,11 @@ marker or an error bar on the first or last sample.
 The optional parameter `ylims` sets the y range per channel: a vector with one
 `(lo, hi)` pair, or `nothing` for automatic limits, per channel, e.g.
 `ylims=[(0, 2), nothing]`.
+The optional parameter `yticks` sets the y ticks per channel: a vector with one
+entry per channel, `nothing` for automatic ticks or any value of Makie's
+`Axis.yticks`, e.g. positions with labels for a channel of states:
+`yticks=[nothing, ([0, 1], ["swell", "wind sea"])]`. A twin channel applies it to
+its left axis.
 The optional parameter `ann` annotates channels, one entry per channel: `nothing`,
 one `(x, y, text)` or a vector of them. A number `y` places the text at `(x, y)`;
 a pair `y = (y1, y2)` draws a solid black vertical line from `y1` to `y2` at `x`,

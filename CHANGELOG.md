@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+- The keyword `yticks` of `plotx`: the y ticks per channel, one entry per channel,
+  `nothing` or any value of Makie's `Axis.yticks`, e.g. labels for the states of a
+  channel: `yticks=[nothing, ([0, 1], ["swell", "wind sea"])]`. It is kept in the
+  `PlotX` struct, so `display`, `save` and `load` keep it.
+
 ### Changed
 - A user button of `callbacks` that redraws its window keeps the x range the user
   had zoomed or panned to. On a time axis the range is kept as clock times, so it

@@ -172,6 +172,17 @@ _channel_yerr(yerr_all, i) =
 _channel_ylims(ylims_all, i) =
     (!isnothing(ylims_all) && i <= length(ylims_all)) ? ylims_all[i] : nothing
 
+# `yticks`, one entry per channel: the y ticks in any form Makie's `Axis.yticks`
+# accepts, e.g. the positions `[0, 1]` or positions and labels
+# `([0, 1], ["off", "on"])`, or `nothing` for Makie's automatic ticks. A twin
+# channel applies it to its left axis.
+function _set_channel_yticks!(ax, yticks_all, i)
+    (isnothing(yticks_all) || i > length(yticks_all)) && return nothing
+    yt = yticks_all[i]
+    isnothing(yt) || (ax.yticks = yt)
+    return nothing
+end
+
 # `ann`, one entry per channel: `nothing`, one annotation `(x, y, text)` or a
 # vector of them. With a number `y` the text is placed at `(x, y)`; with a pair
 # `y = (y1, y2)` a solid black line is drawn from `(x, y1)` to `(x, y2)`, e.g. a
@@ -234,14 +245,15 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
                legend_position=:auto, output_folder="output", yzoom=1.0,
                disp=false, new_screen=true, legendsize=16, titlesize=18,
                xscale::Symbol=:identity, grid=true, xticks=nothing, rowgap=18,
-               linestyle=nothing, color=nothing, yerr=nothing, callbacks=nothing)
+               linestyle=nothing, color=nothing, yerr=nothing, callbacks=nothing,
+               yticks=nothing)
     _check_callbacks(callbacks)
     X, Y = _nan(X), _nan(Y)
     ylsize = isnothing(ysize) ? labelsize : ysize
     xlsize = isnothing(xsize) ? labelsize : xsize
     plotx_struct = PlotX(collect(X), Y, labels, xlabel, ylabels, title, ylsize,
                          yzoom, xlims, ylims, ann, scatter, fig, 2, xlsize,
-                         legend_position, legendsize, titlesize, xscale, grid, "", xticks, nothing, linestyle, rowgap, nothing, yerr)
+                         legend_position, legendsize, titlesize, xscale, grid, "", xticks, nothing, linestyle, rowgap, yticks, yerr)
     X, xlims, t0 = _time_x(X, xlims)
     # The default label names a unit that a clock-time axis does not have.
     !isnothing(t0) && xlabel == "time [s]" && (xlabel = "time")
@@ -361,6 +373,7 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
                     xlims!(ax2, _xrange(xlims, X)...)
                     yl = _channel_ylims(ylims, i)
                     isnothing(yl) || ylims!(ax, yl...)
+                    _set_channel_yticks!(ax, yticks, i)
                     _draw_ann!(ax, _channel_ann(ann, i), ylsize)
                     if isempty(lns)
                         push!(legends_arr, nothing)
@@ -420,6 +433,7 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
                 xlims!(ax, _xrange(xlims, X)...)
                 yl = _channel_ylims(ylims, i)
                 isnothing(yl) || ylims!(ax, yl...)
+                _set_channel_yticks!(ax, yticks, i)
                 _draw_ann!(ax, _channel_ann(ann, i), ylsize)
                 pos = (row_bumped[i] && lp === :auto) ? :rt :
                       _resolve_corner(lp, X, ax_yvecs)

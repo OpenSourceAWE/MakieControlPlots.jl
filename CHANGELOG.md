@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## Unreleased
+## v0.1.29 07-12-2026
 
 ### Added
 - The keyword `yticks` of `plotx`: the y ticks per channel, one entry per channel,

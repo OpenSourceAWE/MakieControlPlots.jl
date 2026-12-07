@@ -252,6 +252,74 @@ include("setup.jl")
         MakieControlPlots.close("callbacks")
     end
 
+    @testset "plotx callbacks keep the x zoom" begin
+        import MakieControlPlots: _LAST_AXES, _LAST_FIG
+        import Makie
+        DateTime, Minute = MakieControlPlots.Dates.DateTime, MakieControlPlots.Dates.Minute
+
+        user_btn(label) = only(filter(b -> b isa Makie.Button && b.label[] == label,
+                                      _LAST_FIG[].content))
+        function wait_until(cond)
+            for _ in 1:50
+                cond() && return true
+                sleep(0.1)
+            end
+            return cond()
+        end
+        xrange(ax) = (tl = ax.targetlimits[]; (tl.origin[1], tl.origin[1] + tl.widths[1]))
+        # every axis shows the x range `r`
+        shows(r; atol=1e-9) = all(all(isapprox.(xrange(ax), r; atol)) for ax in _LAST_AXES[])
+        zoom!(lo, hi) = for ax in _LAST_AXES[]
+            tl = ax.targetlimits[]
+            ax.targetlimits[] = Makie.BBox(lo, hi, tl.origin[2], tl.origin[2] + tl.widths[2])
+        end
+        ylabels() = [ax.ylabel[] for ax in _LAST_AXES[]]
+
+        # Numbers on x: the zoomed range stays when a button redraws the window.
+        buttons = Any[]
+        show1() = plotx(X, Y, 2 .* Y; ylabels=["a", "b"], fig="zoom", disp=true,
+                        callbacks=buttons)
+        show2() = plotx(X, Y, 3 .* Y; ylabels=["c", "d"], fig="zoom", disp=true,
+                        callbacks=buttons)
+        append!(buttons, [("one", show1), ("two", show2)])
+        show1()
+        zoom!(0.2, 0.5)
+        user_btn("two").clicks[] += 1
+        @test wait_until(() -> ylabels() == ["c", "d"])
+        @test shows((0.2, 0.5))
+        # Without a zoom, the new plot shows its whole range.
+        show1()
+        user_btn("two").clicks[] += 1
+        @test wait_until(() -> ylabels() == ["c", "d"])
+        @test shows((0.0, 1.0))
+        # A zoom outside the data of the new plot is not applied.
+        show3() = plotx(X .+ 10, Y; ylabels=["e"], fig="zoom", disp=true,
+                        callbacks=buttons)
+        push!(buttons, ("three", show3))
+        show1()
+        zoom!(0.2, 0.5)
+        user_btn("three").clicks[] += 1
+        @test wait_until(() -> ylabels() == ["e"])
+        @test shows((10.0, 11.0))
+
+        # Time on x: the zoom is kept as clock times, also if the new plot
+        # starts at another time (another t0).
+        t = DateTime(2026, 10, 1) .+ Minute.(0:10:600)
+        tbuttons = Any[]
+        tshow1() = plotx(t, sin.(1:61); ylabels=["s"], fig="zoom", disp=true,
+                         callbacks=tbuttons)
+        tshow2() = plotx(t[7:end], cos.(7:61); ylabels=["c"], fig="zoom", disp=true,
+                         callbacks=tbuttons)
+        append!(tbuttons, [("sin", tshow1), ("cos", tshow2)])
+        tshow1()
+        zoom!(7200.0, 14400.0)         # 02:00 - 04:00 after t[1]
+        user_btn("cos").clicks[] += 1
+        @test wait_until(() -> ylabels() == ["c"])
+        # t0 of the new plot is t[7], one hour later: 01:00 - 03:00 after it
+        @test shows((3600.0, 10800.0); atol=1e-3)
+        MakieControlPlots.close("zoom")
+    end
+
     @testset "plotx twin y-axis needs two curves" begin
         import MakieControlPlots: _LAST_BUILDER, _extract_axes
         import Makie: GridLayout

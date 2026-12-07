@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## Unreleased
+
+### Changed
+- A user button of `callbacks` that redraws its window keeps the x range the user
+  had zoomed or panned to. On a time axis the range is kept as clock times, so it
+  also fits a new plot that starts at another time. Not applied if the user had not
+  zoomed, if the new plot has no time axis where the old one had one (or the other
+  way round), or if the range does not overlap the data of the new plot.
+
 ## v0.1.28 05-12-2026
 
 ### Added

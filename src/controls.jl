@@ -39,6 +39,9 @@ const _CALLBACK_PENDING = Set{String}()
 # ran -- reports through this, since the figure whose button started it is no
 # longer shown.
 const _STATUS_HANDLERS = Dict{String, Any}()
+# The axes of the figure currently shown under each figure name; a callback
+# compares them before and after it runs to see whether it redrew the window.
+const _AXES_BY_NAME = Dict{String, Any}()
 
 using Printf: @sprintf
 
@@ -147,6 +150,41 @@ function _set_busy_cursor!(screen, busy::Bool)
     return nothing
 end
 
+# The x range the user zoomed or panned the axes `axes` to, or `nothing` if
+# they show their home range (the `xlims` of the plot). On a time axis the
+# range is returned as `DateTime`s, so that it survives a redraw whose first
+# sample, and hence `t0`, differs.
+function _x_zoom(axes)
+    isempty(axes) && return nothing
+    ax = first(axes)
+    home = ax.limits[][1]
+    home isa Tuple || return nothing
+    tl = ax.targetlimits[]
+    lo, hi = tl.origin[1], tl.origin[1] + tl.widths[1]
+    tol = 1e-6 * max(abs(home[2] - home[1]), eps())
+    abs(lo - home[1]) <= tol && abs(hi - home[2]) <= tol && return nothing
+    t0 = get(_TIME_ORIGINS, ax, nothing)
+    return isnothing(t0) ? (lo, hi) : (_datetime(lo, t0), _datetime(hi, t0))
+end
+
+# Applies the x range `xr` of `_x_zoom` to the axes `axes`, keeping their y
+# range. Skipped if the kind of axis changed (time or not) or if `xr` does not
+# overlap the home range of the new plot, which then shows other data.
+function _restore_x_zoom!(axes, xr)
+    (isnothing(xr) || isempty(axes)) && return nothing
+    ax = first(axes)
+    t0 = get(_TIME_ORIGINS, ax, nothing)
+    (xr[1] isa DateTime) == !isnothing(t0) || return nothing
+    lo, hi = isnothing(t0) ? xr : (_seconds(xr[1], t0), _seconds(xr[2], t0))
+    home = ax.limits[][1]
+    home isa Tuple && (hi <= home[1] || lo >= home[2]) && return nothing
+    for a in axes
+        tl = a.targetlimits[]
+        a.targetlimits[] = Makie.BBox(lo, hi, tl.origin[2], tl.origin[2] + tl.widths[2])
+    end
+    return nothing
+end
+
 # Calls the callback `f` of button `name` in figure `fig`, named `fig_name`. A
 # callback usually redraws the figure whose button started it, which must not
 # happen inside one of the figure's own event callbacks, so it runs in a task.
@@ -156,10 +194,13 @@ end
 # With `slow=true` the window shows an hourglass cursor while `f` runs. The
 # screen is looked up before `f` runs: a redraw replaces `fig` but keeps its
 # window, so the cursor is reset in the same window it was set in.
-function _run_callback(f, name, fig, fig_name, flash_status!; slow=false)
+# If `f` redraws the window, the new plot keeps the x range the user had zoomed
+# or panned the axes `axes` to (see `_restore_x_zoom!`).
+function _run_callback(f, name, fig, fig_name, flash_status!; slow=false, axes=Any[])
     fig_name in _CALLBACK_PENDING && return nothing
     push!(_CALLBACK_PENDING, fig_name)
     screen = slow ? _gl_screen(fig) : nothing
+    xr = _x_zoom(axes)
     @async try
         if !isnothing(screen)
             push!(_BUSY_WINDOWS, fig_name)
@@ -168,6 +209,8 @@ function _run_callback(f, name, fig, fig_name, flash_status!; slow=false)
             yield()
         end
         f()
+        new_axes = get(_AXES_BY_NAME, fig_name, axes)
+        new_axes === axes || _restore_x_zoom!(new_axes, xr)
     catch err
         @error "callback of button \"$name\" failed" exception=(err, catch_backtrace())
         report! = get(_STATUS_HANDLERS, fig_name, flash_status!)
@@ -504,7 +547,8 @@ function _add_controls!(fig::Figure, axes_list::AbstractVector,
             name, f = c
             slow = _callback_slow(c)
             b = mkbtn_at(user_btns[k, 1], name; width=btn_w)
-            on(_ -> _run_callback(f, name, fig, fig_name, flash_status!; slow), b.clicks)
+            on(_ -> _run_callback(f, name, fig, fig_name, flash_status!; slow,
+                                 axes=axes_list), b.clicks)
         end
         rowgap!(user_btns, 4)
         colgap!(fig.layout, 1, _CALLBACK_COL_GAP)
@@ -895,6 +939,7 @@ function _show_interactive(builder; figsize=_DEFAULT_PLOTSIZE,
     _LAST_BUILDER[] = builder
     _LAST_FIGSIZE[] = figsize
     _LAST_AXES[] = axes_list
+    _AXES_BY_NAME[fig_name] = axes_list
     _LAST_FIG[] = fig
     screen = _display_figure(fig, fig_name, new_screen)
     _LAST_SCREEN[] = screen

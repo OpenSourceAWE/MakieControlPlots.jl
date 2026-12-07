@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+- `savefig(p, filename)` writes a plot to a file without showing it, so scripts and
+  headless runs can save plots without opening a window or an image viewer.
+
 ### Changed
 - A user button of `callbacks` that redraws its window keeps the x range the user
   had zoomed or panned to. On a time axis the range is kept as clock times, so it

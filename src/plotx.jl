@@ -464,12 +464,12 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
                 deficit = _predict_row1_deficit(builder, size_px[2], size_px[1],
                                                 count(visible); panels, callbacks)
                 display_px = (size_px[1], size_px[2] + deficit)
-                res = _show_interactive(builder; figsize=display_px, fig_name=fig,
-                                        output_folder, new_screen, panels, callbacks)
                 # Exports have no competing controls row (see _export_figure), so
                 # they never suffer this squeeze — keep them at the precise
                 # content size rather than inheriting the padded window size.
-                _LAST_FIGSIZE[] = size_px
+                res = _show_interactive(builder; figsize=display_px, export_size=size_px,
+                                        fig_name=fig, output_folder, new_screen, panels,
+                                        callbacks)
             else
                 res = _show_interactive(builder; figsize=size_px, fig_name=fig,
                                         output_folder, new_screen, panels, callbacks)

@@ -670,6 +670,15 @@ p = plot(X, Y; fig="my-plot", disp=true)
 savefig("my-plot.png")
 ```
 
+`savefig(p, filename; output_folder="output")` writes the plot `p` returned by
+`plot`, `plotx`, `plotxy` or `plot_polars` without showing it, at its default
+zoom, which suits scripts and headless runs:
+
+```julia
+p = plot(X, Y)               # not shown
+savefig(p, "my-plot.png")
+```
+
 ### `wait_for_figures()`
 
 Block execution until all interactive figure windows have been closed by the

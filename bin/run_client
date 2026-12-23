@@ -7,7 +7,8 @@ print_usage() {
 Usage: bin/run_client [-h|--help] [julia options]
 
 Start an interactive Julia REPL with MakieControlPlotsClient, which runs
-MakieControlPlots in a separate process.
+MakieControlPlots in a separate process. Usually started via the alias `jl2`, which
+bin/install -i offers to add.
 
 The script
   - uses the environment lib/MakieControlPlotsClient/examples and instantiates it at the

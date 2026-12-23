@@ -15,6 +15,9 @@
 - `bin/install -i` and `bin/update_default_manifests` use the juliaup channel `1.14+opt` if
   the plain channel `1.14` is not installed; this holds for the other versions, too.
 
+### Fixed
+- The example `plot2d-seg.jl` with `SAVE = true`: it used `plt`, which does not exist.
+
 ### Removed
 - Julia 1.12 is no longer supported: the compat entries are `1.13, 1.14`,
   `Manifest-v1.12.toml.default` is removed, and CI no longer tests it.

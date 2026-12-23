@@ -59,8 +59,8 @@ bin/run_client
 or `jl2`, if you added this alias with `bin/install -i`. This starts Julia with the
 client. Type `menu()` to choose one of the examples in the
 folder `examples` of the repository. They are the scripts of MakieControlPlots, but run
-with the client. `bode-plot.jl`, `callbacks.jl` and `plot2d-seg.jl` are left out, because
-they use names or keywords that the client does not support yet.
+with the client. `bode-plot.jl` and `callbacks.jl` are left out, because the client does
+not support them yet.
 
 ## Limitations
 

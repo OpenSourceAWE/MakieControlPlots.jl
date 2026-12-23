@@ -1,11 +1,11 @@
 using MakieControlPlots
-using MakieControlPlots: plt
 
 # Initial position parameters
 x0 = -1.0    # horizontal position
 y0 = 0.0     # height from ground
 ω = 2π       # angular frequency for jumping motion
 SAVE = false # save each frame in the video folder
+SAVE && mkpath("video")
 
 j = 0
 for t in 0:0.05:7
@@ -50,7 +50,7 @@ for t in 0:0.05:7
     plot2d(points, segments, t; zoom=false, xlim=(0, 5), ylim=(0, 5),
            fig="plot2d-seg")
     if SAVE
-        plt.savefig("video/"*"img-"*lpad(j, 4, "0"))
+        savefig("video/img-" * lpad(j, 4, "0") * ".png")
     end
     j += 1
     sleep(0.05)

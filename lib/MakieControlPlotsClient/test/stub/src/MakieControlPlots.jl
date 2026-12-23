@@ -22,6 +22,7 @@ for name in (:plot, :plotx, :plotxy, :plot_polars)
         PlotX($(QuoteNode(name)), args, Dict(kwargs), title)
 end
 plot2d(pos, reltime=0.0; kwargs...) = (push!(DISPLAYED, (pos, reltime)); nothing)
+plot2d(pos, seg::AbstractVector, reltime=0.0; kwargs...) = plot2d(pos, reltime; kwargs...)
 
 Base.display(p::PlotX; new_screen=true) = (push!(DISPLAYED, p.title); nothing)
 savefig(filename; output_folder="output") = joinpath(output_folder, filename)

@@ -5,8 +5,8 @@ using MakieControlPlotsClient
 using REPL.TerminalMenus
 
 const EXAMPLES_DIR = normpath(@__DIR__, "..", "..", "..", "examples")
-# Not supported by the client: bode_plot, the keyword `callbacks` and the import of `plt`
-const UNSUPPORTED = ["bode-plot.jl", "callbacks.jl", "plot2d-seg.jl"]
+# Not supported by the client: bode_plot and the keyword `callbacks`
+const UNSUPPORTED = ["bode-plot.jl", "callbacks.jl"]
 
 to_client(x) = x
 to_client(x::Symbol) = x === :MakieControlPlots ? :MakieControlPlotsClient : x

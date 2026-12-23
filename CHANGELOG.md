@@ -4,7 +4,8 @@
 
 ### Added
 - `savefig(p, filename)` writes a plot to a file without showing it, so scripts and
-  headless runs can save plots without opening a window or an image viewer.
+  headless runs can save plots without opening a window or an image viewer. It is also
+  available in `MakieControlPlotsClient`.
 
 ## v0.1.31 23-12-2026
 

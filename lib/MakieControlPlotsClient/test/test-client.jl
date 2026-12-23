@@ -57,6 +57,8 @@ Base.getindex(v::MyVector, i::Int) = v.data[i]
             end
         end
         @test savefig("a.png"; output_folder="out") == joinpath("out", "a.png")
+        @test savefig(p, "a.png") == joinpath("output", "b-a.png")
+        @test savefig(p, "a.png"; output_folder="out") == joinpath("out", "b-a.png")
         close("fig")
         @test last_displayed() == "fig"
     end
@@ -108,6 +110,7 @@ Base.getindex(v::MyVector, i::Int) = v.data[i]
         p = plot(X, X)
         stop_worker()
         @test_throws ErrorException p.title
+        @test_throws ErrorException savefig(p, "a.png")
         mktempdir() do dir                  # a project without MakieControlPlots
             write(joinpath(dir, "Project.toml"), "")
             start_worker(; project=dir)

@@ -37,6 +37,7 @@ X = 0:0.1:2pi
 p = plot(X, sin.(X); xlabel="x", ylabel="sin", fig="basic")
 display(p)
 savefig("basic.png")
+savefig(p, "basic.pdf") # also works for a plot that is not displayed
 wait_for_figures()      # in a script: the windows close when the script ends
 ```
 

@@ -36,6 +36,8 @@ plot2d(pos, seg::AbstractVector, reltime=0.0; kwargs...) = plot2d(pos, reltime; 
 
 Base.display(p::PlotX; new_screen=true) = (push!(DISPLAYED, p.title); nothing)
 savefig(filename; output_folder="output") = joinpath(output_folder, filename)
+savefig(p::PlotX, filename; output_folder="output") =
+    joinpath(output_folder, "$(p.title)-$filename")
 save(filename::String, p::PlotX) = (touch(filename); FILES[abspath(filename)] = p; nothing)
 load(filename::String) = FILES[abspath(filename)]
 close(fig_name::String) = (push!(DISPLAYED, fig_name); nothing)

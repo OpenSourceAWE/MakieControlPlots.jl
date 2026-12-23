@@ -75,6 +75,8 @@ end
 api(name, args, kwargs) =
     reply(getglobal(MCP, name)(decode(args)...; decode(kwargs)...))
 show_plot(id, new_screen) = (display(PLOTS[id]; new_screen); reply(nothing))
+export_plot(id, filename, output_folder) =
+    reply(MCP.savefig(PLOTS[id], filename; output_folder))
 save_plot(filename, id) = (MCP.save(filename, PLOTS[id]); reply(nothing))
 get_field(id, name) = reply(getproperty(PLOTS[id], name))
 set_field(id, name, value) = (setproperty!(PLOTS[id], name, decode(value)); reply(nothing))

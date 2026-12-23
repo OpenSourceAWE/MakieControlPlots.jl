@@ -12,14 +12,16 @@ jobs:
     strategy:
       matrix:
         julia-version:
-          - "1.12"
           - "1.13"
+          - "1.14"
     steps:
       - uses: actions/checkout@v6
 
       - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.julia-version }}
+          # 1.14 has no release yet: take its release candidate
+          include-all-prereleases: ${{ matrix.julia-version == '1.14' }}
 
       - name: Install system dependencies
         run: |
@@ -39,14 +41,16 @@ jobs:
     strategy:
       matrix:
         julia-version:
-          - "1.12"
           - "1.13"
+          - "1.14"
     steps:
       - uses: actions/checkout@v6
 
       - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.julia-version }}
+          # 1.14 has no release yet: take its release candidate
+          include-all-prereleases: ${{ matrix.julia-version == '1.14' }}
 
       - name: Install system dependencies
         run: |

@@ -14,6 +14,10 @@ import Malt
             @test isfile(savefig("sin.png"))
             plotx(X, sin.(X), cos.(X); ylabels=["sin", "cos"], fig="plotx", disp=true)
             @test isfile(savefig("plotx.pdf"))
+            hidden = plotxy(sin.(X), cos.(X); fig="hidden")
+            path = savefig(hidden, "hidden.png"; output_folder="plots")
+            @test path == joinpath("plots", "hidden.png")
+            @test isfile(path)
             save("p.jld2", p)
             q = load("p.jld2")
             q.title = "changed"

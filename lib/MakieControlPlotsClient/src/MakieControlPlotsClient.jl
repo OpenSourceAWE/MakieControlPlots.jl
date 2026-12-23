@@ -241,10 +241,14 @@ end
 
 """
     savefig(filename; output_folder="output")
+    savefig(p::RemotePlot, filename; output_folder="output")
 
-Save the plot displayed last as PNG or PDF file and return its path.
+Save the plot displayed last, at its current zoom, or the plot `p` without showing it, as
+PNG or PDF file and return its path.
 """
 savefig(filename::String; kwargs...) = _api(:savefig, (filename,), kwargs)
+savefig(p::RemotePlot, filename::String; output_folder="output") =
+    _call(p, :export_plot, getfield(p, :id), filename, output_folder)
 
 """
     save(filename, p::RemotePlot)

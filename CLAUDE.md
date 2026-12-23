@@ -23,6 +23,8 @@ CairoMakie. No Python/matplotlib dependency.
                         # project and examples/
 ./bin/run_julia         # julia --project -i, with Revise loaded and a
                         # menu() helper for examples/menu.jl
+./bin/run_client        # the same for MakieControlPlotsClient: menu() runs the
+                        # scripts in examples/ with the client
 julia --project -e 'using Pkg; Pkg.test()'      # run the full test suite
 xvfb-run julia --project -e 'using Pkg; Pkg.test()'   # headless (as CI does)
 ./bin/jetls              # run JETLS static analysis over src/, logs to output/
@@ -96,6 +98,10 @@ re-export it without arguments.
 - `examples/` — runnable example scripts, also copied out to user projects by
   `install_examples`; `examples/menu.jl` is an interactive picker (used by
   `bin/run_julia`'s `menu()` helper).
+- `lib/MakieControlPlotsClient/` — separate package with the same plot functions that
+  must never load Makie: it runs MakieControlPlots in a Malt.jl worker process.
+  `src/worker.jl` is the part that runs in the worker. A new exported function needs a
+  counterpart there; new keyword arguments are passed on unchanged.
 - `mwes/` — minimal reproducers for debugging, not part of the package.
 
 ### `PlotX` persistence (versioned dict format)

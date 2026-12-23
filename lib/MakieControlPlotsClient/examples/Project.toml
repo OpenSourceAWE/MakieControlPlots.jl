@@ -1,0 +1,15 @@
+[deps]
+Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+LaTeXStrings = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
+MakieControlPlotsClient = "13712235-2858-4fd7-90aa-6c4df06e6049"
+REPL = "3fa0cd96-eef1-5676-8a61-b3b8758bbffb"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+
+[sources]
+MakieControlPlotsClient = {path = ".."}
+
+[compat]
+Dates = "1"
+LaTeXStrings = "1"
+Random = "1"
+julia = "1.13, 1.14"

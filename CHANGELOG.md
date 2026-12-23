@@ -3,12 +3,20 @@
 ## Unreleased
 
 ### Added
+- The package `MakieControlPlotsClient` in `lib/MakieControlPlotsClient`: the plot
+  functions, executed in a separate Julia process. Makie is not loaded in the process of
+  the user, which avoids the invalidation of precompiled code, e.g. of ModelingToolkit.
+  `callbacks`, `checkboxes` and `bode_plot` are not supported yet. `bin/run_client` starts
+  Julia with it, and `bin/install -i` offers to add the alias `jl2` for this script.
 - Julia 1.14 support: the compat entries allow it, `Manifest-v1.14.toml.default` holds the
   tested package versions, and CI tests it with its release candidate until 1.14.0 is
   released. The package versions are those for Julia 1.13, except Setfield 1.1.2, because
   Setfield 1.2.0 does not allow Julia 1.14.
 - `bin/install -i` and `bin/update_default_manifests` use the juliaup channel `1.14+opt` if
   the plain channel `1.14` is not installed; this holds for the other versions, too.
+
+### Fixed
+- The example `plot2d-seg.jl` with `SAVE = true`: it used `plt`, which does not exist.
 
 ### Removed
 - Julia 1.12 is no longer supported: the compat entries are `1.13, 1.14`,

@@ -35,6 +35,10 @@ jobs:
 
       - name: Run tests (virtual framebuffer)
         run: xvfb-run julia --project -e 'using Pkg; Pkg.test()'
+
+      - name: Run tests of MakieControlPlotsClient (virtual framebuffer)
+        run: xvfb-run -a julia --project=lib/MakieControlPlotsClient -e 'using Pkg; Pkg.test()'
+
   # bin/install with the tracked default manifests, and the tests with exactly
   # the package versions it installed
   install:

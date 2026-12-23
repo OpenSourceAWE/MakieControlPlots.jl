@@ -643,6 +643,13 @@ plot2d(pos::AbstractVector,
         new_screen=true, labelsize=20)
 ```
 
+## Plotting in a separate process
+
+Loading Makie invalidates much of the precompiled code of ModelingToolkit, so the first
+build of a model can take about a minute longer. The package
+[MakieControlPlotsClient](lib/MakieControlPlotsClient/README.md) in this repository offers
+the same plot functions, but loads Makie in a separate Julia process.
+
 ## Running the examples
 
 If you use the main branch of this package, you can do:

@@ -23,6 +23,8 @@ CairoMakie. No Python/matplotlib dependency.
                         # project and examples/
 ./bin/run_julia         # julia --project -i, with Revise loaded and a
                         # menu() helper for examples/menu.jl
+./bin/run_client        # the same for MakieControlPlotsClient: menu() runs the
+                        # scripts in examples/ with the client
 julia --project -e 'using Pkg; Pkg.test()'      # run the full test suite
 xvfb-run julia --project -e 'using Pkg; Pkg.test()'   # headless (as CI does)
 ./bin/jetls              # run JETLS static analysis over src/, logs to output/

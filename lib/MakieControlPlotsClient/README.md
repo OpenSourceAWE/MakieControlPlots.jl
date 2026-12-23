@@ -48,6 +48,19 @@ windows work as usual. Relative paths refer to the working directory of your pro
   MakieControlPlots.
 - `stop_worker()` stops the worker and closes its windows.
 
+## Examples
+
+In a checkout of the repository, run `bin/install` once, then
+
+```bash
+bin/run_client
+```
+
+This starts Julia with the client. Type `menu()` to choose one of the examples in the
+folder `examples` of the repository. They are the scripts of MakieControlPlots, but run
+with the client. `bode-plot.jl` and `callbacks.jl` are left out, because the client does
+not support them yet.
+
 ## Limitations
 
 - The keywords `callbacks` and `checkboxes` of `plotx` and the function `bode_plot` are

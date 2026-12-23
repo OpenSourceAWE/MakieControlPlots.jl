@@ -82,6 +82,19 @@ is_supported() {
     return 1
 }
 
+# Print the juliaup channel of a Julia version, e.g. 1.14: the version itself, or its
+# +opt channel, 1.14+opt, if only that one is installed. This avoids the installation of a
+# second build of the same Julia version.
+channel_of() {
+    local channels
+    channels=$(juliaup status 2>/dev/null | awk 'NR > 2 { print ($1 == "*") ? $2 : $1 }')
+    if ! grep -qxF "$1" <<< "$channels" && grep -qxF "$1+opt" <<< "$channels"; then
+        printf '%s' "$1+opt"
+    else
+        printf '%s' "$1"
+    fi
+}
+
 # Let the user pick one option with an arrow-key menu from REPL.TerminalMenus.
 # Arguments: the preselected option, the prompt, the options. Prints the chosen
 # option; fails if the user cancels with q or Ctrl-C. The menu is drawn on stderr,
@@ -153,7 +166,7 @@ if $interactive; then
     # Supported Julia versions that juliaup has installed
     installed=()
     for v in "${supported[@]}"; do
-        if [[ $(julia "+$v" --startup-file=no -e 'print(VERSION.major, ".", VERSION.minor)' \
+        if [[ $(julia "+$(channel_of "$v")" --startup-file=no -e 'print(VERSION.major, ".", VERSION.minor)' \
                 2>/dev/null) == "$v" ]]; then
             installed+=("$v")
         fi
@@ -183,7 +196,7 @@ if $interactive; then
         fi
         if [[ $choice != "$active" ]]; then
             # Directory override: applies to this repository only
-            juliaup override set "$choice"
+            juliaup override set "$(channel_of "$choice")"
         fi
     fi
 
@@ -200,7 +213,7 @@ if $interactive; then
         fi
     fi
 
-    # The global environment is the default one, e.g. ~/.julia/environments/v1.12
+    # The global environment is the default one, e.g. ~/.julia/environments/v1.13
     if ! julia --startup-file=no -e 'using Pkg; Pkg.activate(; io=devnull)
             exit(haskey(Pkg.project().dependencies, "Revise") ? 0 : 1)' &> /dev/null &&
             ask y "Install Revise in the global environment of Julia $(active_julia)?"; then

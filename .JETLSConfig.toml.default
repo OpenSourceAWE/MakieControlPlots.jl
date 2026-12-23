@@ -6,5 +6,13 @@ auto_instantiate = "never"          # "always", "prompt" or "never", default: "p
 [diagnostic]
 all_files = false                   # boolean, default: true
 
+# worker.jl is only included in the worker process, so full analysis cannot reach it
+[[diagnostic.patterns]]
+pattern = "code-loading/skipped"
+match_by = "code"
+match_type = "literal"
+severity = "off"
+path = "lib/MakieControlPlotsClient/src/worker.jl"
+
 [inlay_hint.types]
 enabled = false  # Hide type hints; keep `end`-tag hints

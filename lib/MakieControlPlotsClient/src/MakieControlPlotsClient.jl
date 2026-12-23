@@ -49,7 +49,7 @@ _worker_env() = joinpath(first(DEPOT_PATH), "environments",
 # The project of the worker: in a checkout of the MakieControlPlots repository that
 # checkout, else the environment created by `install_worker`.
 function _default_project()
-    repo = normpath(pkgdir(@__MODULE__), "..", "..")
+    repo = normpath(@__DIR__, "..", "..", "..")
     isfile(joinpath(repo, "src", "MakieControlPlots.jl")) && return repo
     env = _worker_env()
     isfile(joinpath(env, "Project.toml")) && return env

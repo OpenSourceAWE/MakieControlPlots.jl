@@ -27,6 +27,8 @@ Make this checkout ready to use with the tested package versions:
   - copy each other *.default file, e.g. .JETLSConfig.toml.default, to its name
     without .default if that file does not exist yet
   - resolve, instantiate and precompile the package and the examples
+  - do the same for MakieControlPlotsClient and its examples, which have their own
+    manifests; needed for bin/run_client and the language server JETLS
 
 Without parameters nothing is asked and nothing outside the repository is changed,
 except that packages and precompiled files are added to the Julia depot.
@@ -303,6 +305,12 @@ install_env() {
 
 install_env .
 install_env examples
+# The client does not belong to the workspace, so it has its own manifests. Pkg writes
+# to Manifest.toml unless a file with the versioned name exists already.
+for client_env in lib/MakieControlPlotsClient lib/MakieControlPlotsClient/examples; do
+    [[ -f $client_env/$manifest ]] || : > "$client_env/$manifest"
+    install_env "$client_env"
+done
 if $install_revise; then
     echo "Adding Revise to the global environment ..."
     julia --startup-file=no -e 'using Pkg; Pkg.activate(); Pkg.add("Revise")'

@@ -89,7 +89,12 @@ julia --project=lib/MakieControlPlotsClient -e 'using Pkg; Pkg.test()'
 `test/test-client.jl` uses a stand-in for MakieControlPlots and needs no display.
 `test/test-figures.jl` opens windows, so it needs a display or `xvfb-run`.
 
+## Maintainer
+
+Uwe Fechner ([ufechner7](https://github.com/ufechner7))
+
 ## Use of AI
 
 Most of the code, the tests and the documentation of this package were written with
-Claude Code, a tool based on a large language model.
+Claude Code, a tool based on a large language model. All code and documentation were
+carefully reviewed and tested by the maintainer.

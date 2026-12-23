@@ -9,21 +9,22 @@ process that loads MakieControlPlots, and sends it the plot commands.
 
 ## Installation
 
-The package is not registered yet. Add it from a checkout of the repository:
-
 ```julia
 using Pkg
-Pkg.develop(path="MakieControlPlots/lib/MakieControlPlotsClient")
+Pkg.add("MakieControlPlotsClient")
 ```
 
-The worker then uses the checkout as its environment, which must be instantiated, e.g.
-with `bin/install`. If the package is installed in any other way, create the environment
-of the worker once per Julia version. This takes several minutes:
+Then create the environment of the worker, once per Julia version. This takes several
+minutes:
 
 ```julia
 using MakieControlPlotsClient
 install_worker()
 ```
+
+To use a checkout of the repository instead, run `bin/install` in it and add the package
+with `Pkg.develop(path="MakieControlPlots/lib/MakieControlPlotsClient")`. The worker then
+uses the environment of the checkout, and `install_worker()` is not needed.
 
 ## Usage
 
@@ -87,3 +88,8 @@ julia --project=lib/MakieControlPlotsClient -e 'using Pkg; Pkg.test()'
 
 `test/test-client.jl` uses a stand-in for MakieControlPlots and needs no display.
 `test/test-figures.jl` opens windows, so it needs a display or `xvfb-run`.
+
+## Use of AI
+
+Most of the code, the tests and the documentation of this package were written with
+Claude Code, a tool based on a large language model.

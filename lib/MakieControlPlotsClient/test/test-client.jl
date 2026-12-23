@@ -60,6 +60,36 @@ Base.getindex(v::MyVector, i::Int) = v.data[i]
         close("fig")
         @test last_displayed() == "fig"
     end
+    @testset "types of the worker" begin
+        p = plot(X, X)
+        id = getfield(p, :id)
+        # Set a field in the worker and return the value it has there
+        inject(expr) = remote(:(PlotWorker.PLOTS[$id].title = $expr; nothing))
+        same(expr) = remote(:(PlotWorker.PLOTS[$id].title == $expr))
+        rich = :(MakieControlPlots.Rich(["a", MakieControlPlots.Rich(["b"])]))
+        inject(rich)
+        label = p.title
+        @test label isa MCPC.WorkerValue
+        @test string(label) == "ab"
+        @test label == p.title
+        p.title = "x"
+        p.title = label
+        @test same(rich)
+        nested = :(["plain", nothing, [$rich, "c"], (1, $rich)])
+        inject(nested)
+        labels = p.title
+        @test labels[1:2] == ["plain", nothing]
+        @test labels[3] == [label, "c"]
+        @test labels[4] == (1, label)
+        p.title = "x"
+        p.title = labels
+        @test same(nested)
+        @test plot(X, X; title=label).title == label      # as an argument
+        colors = :([MakieControlPlots.Color(1), MakieControlPlots.Color(2)])
+        inject(colors)
+        p.title = p.title
+        @test same(colors)
+    end
     @testset "garbage collection" begin
         n() = remote(:(length(PlotWorker.PLOTS)))
         make() = (foreach(_ -> plot(X, X), 1:20); nothing)

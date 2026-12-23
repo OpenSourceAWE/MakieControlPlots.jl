@@ -68,6 +68,9 @@ not support them yet.
   not supported yet.
 - The plot functions return a handle, not a `PlotX` struct. Its fields can be read and
   changed (`p.title = "New title"`), but it is no longer valid after `stop_worker()`.
+- Fields with values of Makie types, e.g. a `rich` title of a loaded plot, are read as a
+  `WorkerValue`. It can be assigned to a field or passed to a plot function again, but not
+  changed. LaTeX labels are normal `LaTeXString`s.
 - Arguments may only contain types of packages that MakieControlPlots loads, too. Arrays
   of other packages are converted to `Array`.
 - Package extensions that need MakieControlPlots, e.g. those of SymbolicAWEModels and

@@ -14,6 +14,16 @@ mutable struct PlotX
     title
 end
 
+# Types that the client does not know, like a Makie rich text and a color
+struct Rich
+    children::Vector{Union{Rich, String}}
+end
+Base.:(==)(a::Rich, b::Rich) = a.children == b.children
+Base.String(r::Rich) = join(c isa Rich ? String(c) : c for c in r.children)
+struct Color
+    r::Float32
+end
+
 const DISPLAYED = Any[]
 const FILES = Dict{String, PlotX}()
 

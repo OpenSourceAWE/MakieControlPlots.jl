@@ -7,6 +7,9 @@ does not load Makie: it starts a worker process that does, and sends it the plot
 module MakieControlPlotsClient
 
 import Malt
+# Not used here, but the values of these types that the worker returns can only be read if
+# their packages are loaded. Keep in sync with `SHARED` in worker.jl.
+import Dates, LaTeXStrings
 import Base: close
 
 export close, install_worker, load, plot, plot2d, plot_polars, plotx, plotxy, save,
@@ -153,7 +156,7 @@ function _call(p::PlotProcess, f::Symbol, args...)
         PlotWorker.prepare($dir, $freed)
         PlotWorker.$f($args...)
     end)
-    kind === :plot || return value
+    kind === :plot || return _from_worker(value)
     plot = RemotePlot(p, value)
     @lock _LOCK p.plots[value] = WeakRef(plot)
     return plot
@@ -166,9 +169,45 @@ function _call(plot::RemotePlot, f::Symbol, args...)
     return _call(p, f, args...)
 end
 
+# The tag of an encoded value; the same as in worker.jl
+const _TAG = Symbol("MakieControlPlotsClient.WorkerValue")
+
+"""
+    WorkerValue
+
+A value whose type only the worker process knows, e.g. a Makie `rich` text or a color,
+read from a field of a plot. `string` returns its text. It can be assigned to a field or
+passed to a plot function, which restores the original value in the worker.
+"""
+struct WorkerValue
+    bytes::Vector{UInt8}   # the serialized value
+    text::String
+end
+
+Base.:(==)(a::WorkerValue, b::WorkerValue) = a.bytes == b.bytes
+Base.hash(v::WorkerValue, h::UInt) = hash(v.bytes, hash(:WorkerValue, h))
+Base.print(io::IO, v::WorkerValue) = print(io, v.text)
+Base.show(io::IO, v::WorkerValue) = print(io, "WorkerValue(", repr(v.text), ")")
+
+# Replace the encoded values in a reply of the worker
+_from_worker(x) = x
+_from_worker(x::Tuple{Symbol, Vector{UInt8}, String}) =
+    x[1] === _TAG ? WorkerValue(x[2], x[3]) : x
+_from_worker(x::Tuple) = map(_from_worker, x)
+_from_worker(x::NamedTuple) = map(_from_worker, x)
+_from_worker(x::Pair) = _from_worker(x.first) => _from_worker(x.second)
+_from_worker(x::Dict{Any, Any}) =
+    Dict{Any, Any}(_from_worker(k) => _from_worker(v) for (k, v) in x)
+function _from_worker(x::Array{T}) where T
+    (isbitstype(T) || T <: Union{Number, Nothing, Missing, AbstractString}) && return x
+    y = map(_from_worker, x)
+    return all(splat(===), zip(x, y)) ? x : y
+end
+
 # The worker can only read types of packages it has loaded, too. Convert containers of
 # other packages (e.g. static arrays, views of them) to arrays.
 _plain(x) = x
+_plain(v::WorkerValue) = (_TAG, v.bytes, v.text)
 _plain(x::Tuple) = map(_plain, x)
 _plain(x::NamedTuple) = map(_plain, x)
 _plain(x::Pair) = _plain(x.first) => _plain(x.second)

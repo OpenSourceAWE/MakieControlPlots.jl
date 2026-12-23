@@ -10,6 +10,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         julia-version:
           - "1.13"
@@ -39,6 +40,7 @@ jobs:
   install:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         julia-version:
           - "1.13"
@@ -68,9 +70,18 @@ jobs:
       - name: Run tests (virtual framebuffer)
         run: |
           xvfb-run -a julia -e 'using Pkg; Pkg.activate("."); Pkg.test()'
-          manifest="Manifest-v${{ matrix.julia-version }}.toml"
-          if ! cmp -s "$manifest" "$manifest.default"; then
-              echo "The tests changed $manifest, so they did not use the default manifest:"
-              diff "$manifest.default" "$manifest" || true
-              exit 1
-          fi
+          # Standard libraries are not compared: their versions change with each patch
+          # release of Julia. Only packages from the registry have a git-tree-sha1.
+          julia --startup-file=no -e '
+              using TOML
+              packages(file) = Dict(name => (e["version"], e["git-tree-sha1"])
+                  for (name, entries) in TOML.parsefile(file)["deps"]
+                  for e in entries if haskey(e, "git-tree-sha1"))
+              default, used = packages(ARGS[1] * ".default"), packages(ARGS[1])
+              default == used && exit(0)
+              println("The packages differ from the default manifest:")
+              for name in sort!(collect(union(keys(default), keys(used))))
+                  a, b = get(default, name, nothing), get(used, name, nothing)
+                  a == b || println("  ", name, ": ", a, " => ", b)
+              end
+              exit(1)' "Manifest-v${{ matrix.julia-version }}.toml"

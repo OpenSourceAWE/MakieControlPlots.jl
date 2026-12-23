@@ -1,12 +1,5 @@
 # CHANGELOG
 
-## Unreleased
-
-### Added
-- `savefig(p, filename)` writes a plot to a file without showing it, so scripts and
-  headless runs can save plots without opening a window or an image viewer. It is also
-  available in `MakieControlPlotsClient`.
-
 ## v0.1.31 23-12-2026
 
 ### Added
@@ -16,6 +9,9 @@
   `callbacks`, `checkboxes` and `bode_plot` are not supported yet. `bin/run_client` starts
   Julia with it and defines `menu()`, which runs the examples with the client.
   `bin/install -i` offers to add the alias `jl2` for this script.
+- `savefig(p, filename)` writes a plot to a file without showing it, so scripts and
+  headless runs can save plots without opening a window or an image viewer. It is also
+  available in `MakieControlPlotsClient`.
 - Julia 1.14 support: the compat entries allow it, `Manifest-v1.14.toml.default` holds the
   tested package versions, and CI tests it with its release candidate until 1.14.0 is
   released. The package versions are those for Julia 1.13, except Setfield 1.1.2, because

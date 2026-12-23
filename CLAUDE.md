@@ -38,7 +38,7 @@ its own in a REPL started with the main project, e.g.
 standalone time-to-first-plot benchmark, run directly with `time ./test/ttfp.jl`,
 not part of `Pkg.test()`.
 
-CI (`.github/workflows/CI.yml`) runs on Julia 1.12 and 1.13 under `xvfb-run`
+CI (`.github/workflows/CI.yml`) runs on Julia 1.13 and 1.14 under `xvfb-run`
 (GLMakie needs a display even for "headless" tests).
 
 ## Architecture

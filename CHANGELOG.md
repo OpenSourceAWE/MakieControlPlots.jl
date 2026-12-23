@@ -7,6 +7,16 @@
   functions, executed in a separate Julia process. Makie is not loaded in the process of
   the user, which avoids the invalidation of precompiled code, e.g. of ModelingToolkit.
   `callbacks`, `checkboxes` and `bode_plot` are not supported yet.
+- Julia 1.14 support: the compat entries allow it, `Manifest-v1.14.toml.default` holds the
+  tested package versions, and CI tests it with its release candidate until 1.14.0 is
+  released. The package versions are those for Julia 1.13, except Setfield 1.1.2, because
+  Setfield 1.2.0 does not allow Julia 1.14.
+- `bin/install -i` and `bin/update_default_manifests` use the juliaup channel `1.14+opt` if
+  the plain channel `1.14` is not installed; this holds for the other versions, too.
+
+### Removed
+- Julia 1.12 is no longer supported: the compat entries are `1.13, 1.14`,
+  `Manifest-v1.12.toml.default` is removed, and CI no longer tests it.
 
 ## v0.1.30 07-12-2026
 

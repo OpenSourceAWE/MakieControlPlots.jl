@@ -5,6 +5,13 @@ if dirname(Pkg.project().path) == dirname(@__DIR__)
 end
 include("setup.jl")
 
+# A list with one annotation that counts how often it is drawn
+struct CountedAnn
+    count::Ref{Int}
+end
+Base.iterate(a::CountedAnn, state=1) =
+    state == 1 ? (a.count[] += 1; ((0.5, 0.5, "note"), 2)) : nothing
+
 @testset verbose=true "controls.jl" begin
     @testset "headless export" begin
         import MakieControlPlots: _export_figure, _LAST_BUILDER
@@ -155,6 +162,15 @@ include("setup.jl")
             @test size(FileIO.load(path)) == (figsize[2], figsize[1])
         end
         haskey(_SCREENS, "hidden") && MakieControlPlots.close("hidden")
+
+        # With legends, a window needs a layout probe, which builds the axes; an export
+        # must build them only once.
+        ann = CountedAnn(Ref(0))
+        legends = plotx(X, Y, 2 .* Y; labels=["a", "b"], ann=[ann, nothing])
+        mktempdir() do dir
+            @test isfile(savefig(legends, joinpath(dir, "legends.png")))
+        end
+        @test ann.count[] == 1
     end
 end
 # Close the windows that the tests of this file opened

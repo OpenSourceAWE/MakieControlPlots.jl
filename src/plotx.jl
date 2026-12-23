@@ -478,7 +478,9 @@ function plotx(X, Y...; xlabel="time [s]", ylabels=nothing, labels=nothing,
                                                  window[2] - _CONTROLS_HEIGHT),
                                         fig_name=fig, output_folder, new_screen, panels,
                                         callbacks)
-            elseif any(>(0), needed_hs[visible])
+            elseif isnothing(_EXPORT_SINK[]) && any(>(0), needed_hs[visible])
+                # Not for `savefig(p, filename)`: an export has no controls row, so the
+                # probe would build the whole plot once more for nothing.
                 deficit = _predict_row1_deficit(builder, size_px[2], size_px[1],
                                                 count(visible); panels, callbacks)
                 display_px = (size_px[1], size_px[2] + deficit)

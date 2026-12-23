@@ -96,6 +96,10 @@ re-export it without arguments.
 - `examples/` — runnable example scripts, also copied out to user projects by
   `install_examples`; `examples/menu.jl` is an interactive picker (used by
   `bin/run_julia`'s `menu()` helper).
+- `lib/MakieControlPlotsClient/` — separate package with the same plot functions that
+  must never load Makie: it runs MakieControlPlots in a Malt.jl worker process.
+  `src/worker.jl` is the part that runs in the worker. A new exported function needs a
+  counterpart there; new keyword arguments are passed on unchanged.
 - `mwes/` — minimal reproducers for debugging, not part of the package.
 
 ### `PlotX` persistence (versioned dict format)

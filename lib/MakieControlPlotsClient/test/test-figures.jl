@@ -1,0 +1,30 @@
+# Tests with the real MakieControlPlots of this repository in the worker process. They
+# need a display (or xvfb-run) and an instantiated main project.
+using Test
+using MakieControlPlotsClient
+
+@testset verbose=true "figures" begin
+    stop_worker()
+    X = 0:0.1:2pi
+    mktempdir() do dir
+        cd(dir) do
+            p = plot(X, sin.(X); title="sin", fig="sin", disp=true)
+            @test p.type == 1
+            @test isfile(savefig("sin.png"))
+            plotx(X, sin.(X), cos.(X); ylabels=["sin", "cos"], fig="plotx", disp=true)
+            @test isfile(savefig("plotx.pdf"))
+            save("p.jld2", p)
+            q = load("p.jld2")
+            q.title = "changed"
+            display(q)
+            @test q.title == "changed"
+            for t in 0:0.1:0.5
+                plot2d([[i, 0.0, i + t] for i in 0.0:6.0], t; fig="video")
+            end
+            close("all")
+            wait_for_figures()
+        end
+    end
+    stop_worker()
+end
+nothing

@@ -1,0 +1,6 @@
+name = "MakieControlPlots"
+uuid = "6d616b69-6563-4f6e-8472-6f6c706c6f74"
+version = "0.0.0"
+
+[deps]
+Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"

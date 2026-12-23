@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## Unreleased
+
+### Added
+- The package `MakieControlPlotsClient` in `lib/MakieControlPlotsClient`: the plot
+  functions, executed in a separate Julia process. Makie is not loaded in the process of
+  the user, which avoids the invalidation of precompiled code, e.g. of ModelingToolkit.
+  `callbacks`, `checkboxes` and `bode_plot` are not supported yet.
+
 ## v0.1.30 07-12-2026
 
 ### Added
